@@ -1,0 +1,6 @@
+{
+  "name": "E-DNS Segment Locator",
+  "description": "Interreg VI-A Italia – Austria 2021–2027: strategia-CLLD Dolomiti Live - progetto medio n. ITAT4902-MP-022 – “E-DNS”",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

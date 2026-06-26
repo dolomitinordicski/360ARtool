@@ -1,0 +1,29 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Roboto:wght@300;400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Be Vietnam Pro", sans-serif;
+  
+  --color-dns-dark: #0D4D5E;
+  --color-dns-medium: #417483;
+  --color-dns-light: #AAD0D1;
+  --color-dns-dark-hover: #083845;
+  --color-dns-medium-hover: #335d6a;
+}
+
+/* Custom class scrollbar styling for neat UI */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(13, 77, 94, 0.05);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(65, 116, 131, 0.4);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(65, 116, 131, 0.6);
+}
