@@ -1262,7 +1262,7 @@ const initialTracksData: Track[] = [
     "prefix": "L03",
     "name": "Antholzertal / Anterselva – Oberrasen",
     "subName": "Valle di Anterselva – Loipe Oberrasen",
-    "videoId": "B3IGocO8as",
+    "videoId": "EhGiPqWaWKw",
     "durationText": "07:43 (463s)",
     "videoTitle": "DolomitiNordicSki Anterselva Antholzertal Oberrasen oder Antholz Niedertal Sonnenloipe",
     "description": "STRADA A — Mappatura della pista di fondovalle Loipe Oberrasen a servizio della comunità e dei turisti. Un'analisi trasparente e basata su dati scientifici reali circa l'impatto climatico, i costi e l'efficacia delle soluzioni tecnologiche di Dolomiti NordicSki.",
