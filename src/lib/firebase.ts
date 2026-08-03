@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, getDocs, writeBatch } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, getDocs, writeBatch, deleteDoc } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { Track } from '../types';
 
@@ -13,6 +13,18 @@ export const db = firebaseConfig.firestoreDatabaseId
 
 const METADATA_DOC = 'global_meta';
 const TRACKS_COLLECTION = 'tracks';
+const USER_GPX_COLLECTION = 'user_gpx';
+
+export interface UserUploadedGpxDoc {
+  id: string;
+  name: string;
+  points: { lat: number; lon: number; ele: number }[];
+  distanceKm: number;
+  eleGain: number;
+  color: string;
+  trackId?: string;
+  createdAt?: string;
+}
 
 /**
  * Subscribe to real-time updates for tracks from Firestore
@@ -33,6 +45,59 @@ export function subscribeToTracks(onData: (tracks: Track[]) => void, onError?: (
     console.error("Firestore tracks subscription error:", err);
     if (onError) onError(err);
   });
+}
+
+/**
+ * Subscribe to real-time updates for user uploaded GPX files from Firestore
+ */
+export function subscribeToUserGpx(
+  onData: (gpxList: UserUploadedGpxDoc[]) => void,
+  onError?: (err: Error) => void
+) {
+  const gpxRef = collection(db, USER_GPX_COLLECTION);
+  return onSnapshot(gpxRef, (snapshot) => {
+    const list: UserUploadedGpxDoc[] = [];
+    snapshot.forEach((docSnap) => {
+      list.push(docSnap.data() as UserUploadedGpxDoc);
+    });
+    // Sort by createdAt newest first if available
+    list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    onData(list);
+  }, (err) => {
+    console.error("Firestore user_gpx subscription error:", err);
+    if (onError) onError(err);
+  });
+}
+
+/**
+ * Save user uploaded GPX file to Firestore
+ */
+export async function saveUserGpxToFirestore(gpx: UserUploadedGpxDoc) {
+  try {
+    const docRef = doc(db, USER_GPX_COLLECTION, gpx.id);
+    await setDoc(docRef, {
+      ...gpx,
+      createdAt: gpx.createdAt || new Date().toISOString()
+    }, { merge: true });
+    console.log(`Saved GPX ${gpx.name} to Firestore successfully.`);
+  } catch (err) {
+    console.error("Error saving user GPX to Firestore:", err);
+    throw err;
+  }
+}
+
+/**
+ * Delete a user uploaded GPX track from Firestore
+ */
+export async function deleteUserGpxFromFirestore(id: string) {
+  try {
+    const docRef = doc(db, USER_GPX_COLLECTION, id);
+    await deleteDoc(docRef);
+    console.log(`Deleted GPX ${id} from Firestore.`);
+  } catch (err) {
+    console.error("Error deleting user GPX from Firestore:", err);
+    throw err;
+  }
 }
 
 /**

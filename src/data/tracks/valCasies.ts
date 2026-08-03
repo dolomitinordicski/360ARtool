@@ -192,6 +192,7 @@ export const valCasiesTrack: Track = {
     }
   ],
   gpxUrls: [
-    "https://www.dolomititenero.it/gpx/gsiesertal-val-casies.gpx"
+    "/gpx/valCasies.gpx",
+    "https://drive.google.com/file/d/1GsyNY-iXoZtn50YjISybL8Zs5GQuZ5S2/view?usp=drive_link"
   ]
 };

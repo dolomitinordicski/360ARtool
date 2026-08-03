@@ -228,6 +228,6 @@ export const ahrntalKasernTrack: Track = {
   description_de: "STRADA B — Un viaggio nel punto più settentrionale d'Italia, a 1.600 m slm. Casere è la soglia dove finisce la strada e inizia la wilderness alpina: un tracciato ad altissima affidabilità nevosa naturale dominato dai ghiacciai del Pizzo Rosso, ricco di una storia millenaria di minatori, pellegrini e cura respiratoria nel cuore della montagna.",
   description_en: "STRADA B — Un viaggio nel punto più settentrionale d'Italia, a 1.600 m slm. Casere è la soglia dove finisce la strada e inizia la wilderness alpina: un tracciato ad altissima affidabilità nevosa naturale dominato dai ghiacciai del Pizzo Rosso, ricco di una storia millenaria di minatori, pellegrini e cura respiratoria nel cuore della montagna.",
   gpxUrls: [
-    "https://www.dolomititenero.it/gpx/ahrntal-kasern-casere.gpx"
+    "https://maps.dolomitinordicski.com/v2/de/gdi_winter/2d/-1/detail/14.97913357101297/47.056365515829754/12.127794139838642/-1/121803722/false/-1/-1/-1/-1/-1/0/0/0/"
   ]
 };

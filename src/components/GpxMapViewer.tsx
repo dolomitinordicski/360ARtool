@@ -1,26 +1,213 @@
-import React, { useState } from 'react';
-import { Map, ExternalLink, Copy, Check, Eye, EyeOff, Plus, Trash2, Compass } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Map, ExternalLink, Copy, Check, Eye, EyeOff, Plus, Trash2, Compass, Download, Activity, ArrowUpRight, ArrowDownRight, Mountain, Globe, Layers } from 'lucide-react';
+import { OpenStreetMapViewer } from './OpenStreetMapViewer';
+import { Segment, Hotspot } from '../types';
 
 interface GpxMapViewerProps {
   gpxUrls: string[];
   trackName: string;
   uiLang: 'DE' | 'IT' | 'EN';
+  segments?: Segment[];
+  hotspots?: Hotspot[];
   onUpdateGpxUrls?: (urls: string[]) => void;
+  onSelectSegment?: (segmentId: string) => void;
+  onSelectHotspot?: (hotspotId: string) => void;
+  onAssignCoordinates?: (lat: number, lon: number) => void;
+}
+
+interface GpxTrackPoint {
+  lat: number;
+  lon: number;
+  ele: number;
+  time?: string;
+}
+
+interface TrackStats {
+  distanceKm: number;
+  eleGain: number;
+  eleLoss: number;
+  minEle: number;
+  maxEle: number;
+  points: GpxTrackPoint[];
+}
+
+/** Helper to extract Google Drive File ID */
+function getGoogleDriveFileId(url: string): string | null {
+  const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : null;
+}
+
+/** Format URL for iframe embedding */
+function formatEmbedUrl(url: string): string {
+  const driveId = getGoogleDriveFileId(url);
+  if (driveId) {
+    return `https://drive.google.com/file/d/${driveId}/preview`;
+  }
+  return url;
+}
+
+/** Format URL for direct downloading */
+function formatDownloadUrl(url: string): string {
+  const driveId = getGoogleDriveFileId(url);
+  if (driveId) {
+    return `https://drive.google.com/uc?export=download&id=${driveId}`;
+  }
+  return url;
 }
 
 export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
   gpxUrls = [],
   trackName,
   uiLang,
-  onUpdateGpxUrls
+  segments = [],
+  hotspots = [],
+  onUpdateGpxUrls,
+  onSelectSegment,
+  onSelectHotspot,
+  onAssignCoordinates,
 }) => {
+  const [activeViewMode, setActiveViewMode] = useState<'official' | 'osm'>('osm');
   const [selectedMapIndex, setSelectedMapIndex] = useState<number>(0);
   const [showEmbed, setShowEmbed] = useState<boolean>(true);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [newUrlInput, setNewUrlInput] = useState<string>('');
   const [isEditing, setIsEditing] = useState<boolean>(false);
 
+  // GPX Parsing state
+  const [parsedStats, setParsedStats] = useState<TrackStats | null>(null);
+  const [loadingGpx, setLoadingGpx] = useState<boolean>(false);
+  const [hoverPoint, setHoverPoint] = useState<GpxTrackPoint | null>(null);
+
   const activeUrl = gpxUrls[selectedMapIndex] || gpxUrls[0] || '';
+  const isGoogleDrive = !!getGoogleDriveFileId(activeUrl);
+  const embedUrl = formatEmbedUrl(activeUrl);
+  const downloadUrl = formatDownloadUrl(activeUrl);
+
+  // Fetch and parse GPX data when gpxUrls or activeUrl changes
+  useEffect(() => {
+    if (!gpxUrls || gpxUrls.length === 0) {
+      setParsedStats(null);
+      return;
+    }
+
+    // Build prioritized list of candidate fetch URLs
+    const candidateUrls: string[] = [];
+    
+    // First: check current activeUrl
+    if (activeUrl) {
+      const driveId = getGoogleDriveFileId(activeUrl);
+      if (driveId) {
+        candidateUrls.push(`https://drive.google.com/uc?export=download&id=${driveId}`);
+      } else {
+        candidateUrls.push(activeUrl);
+      }
+    }
+
+    // Second: check all other gpxUrls
+    gpxUrls.forEach((url) => {
+      const driveId = getGoogleDriveFileId(url);
+      const formatted = driveId
+        ? `https://drive.google.com/uc?export=download&id=${driveId}`
+        : url;
+      if (!candidateUrls.includes(formatted)) {
+        candidateUrls.push(formatted);
+      }
+    });
+
+    let isMounted = true;
+    setLoadingGpx(true);
+
+    const tryFetchCandidate = async (index: number) => {
+      if (index >= candidateUrls.length) {
+        if (isMounted) {
+          setParsedStats(null);
+          setLoadingGpx(false);
+        }
+        return;
+      }
+
+      const urlToTry = candidateUrls[index];
+      try {
+        const res = await fetch(urlToTry);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const xmlText = await res.text();
+        
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+        const trkpts = xmlDoc.getElementsByTagName('trkpt');
+
+        if (trkpts.length === 0) {
+          // Try next candidate
+          tryFetchCandidate(index + 1);
+          return;
+        }
+
+        const points: GpxTrackPoint[] = [];
+        let minEle = Infinity;
+        let maxEle = -Infinity;
+
+        for (let i = 0; i < trkpts.length; i++) {
+          const pt = trkpts[i];
+          const lat = parseFloat(pt.getAttribute('lat') || '0');
+          const lon = parseFloat(pt.getAttribute('lon') || '0');
+          const eleNode = pt.getElementsByTagName('ele')[0];
+          const ele = eleNode ? parseFloat(eleNode.textContent || '0') : 0;
+
+          if (ele < minEle) minEle = ele;
+          if (ele > maxEle) maxEle = ele;
+
+          points.push({ lat, lon, ele });
+        }
+
+        let totalDist = 0;
+        let eleGain = 0;
+        let eleLoss = 0;
+
+        for (let i = 1; i < points.length; i++) {
+          const p1 = points[i - 1];
+          const p2 = points[i];
+
+          const R = 6371; // km
+          const dLat = ((p2.lat - p1.lat) * Math.PI) / 180;
+          const dLon = ((p2.lon - p1.lon) * Math.PI) / 180;
+          const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos((p1.lat * Math.PI) / 180) *
+              Math.cos((p2.lat * Math.PI) / 180) *
+              Math.sin(dLon / 2) *
+              Math.sin(dLon / 2);
+          const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          const dist = R * c;
+          totalDist += dist;
+
+          const dEle = p2.ele - p1.ele;
+          if (dEle > 0) eleGain += dEle;
+          else eleLoss += Math.abs(dEle);
+        }
+
+        if (isMounted) {
+          setParsedStats({
+            distanceKm: parseFloat(totalDist.toFixed(2)),
+            eleGain: Math.round(eleGain),
+            eleLoss: Math.round(eleLoss),
+            minEle: Math.round(minEle === Infinity ? 0 : minEle),
+            maxEle: Math.round(maxEle === -Infinity ? 0 : maxEle),
+            points,
+          });
+          setLoadingGpx(false);
+        }
+      } catch (err) {
+        console.warn(`Could not fetch GPX candidate #${index} (${urlToTry}):`, err);
+        tryFetchCandidate(index + 1);
+      }
+    };
+
+    tryFetchCandidate(0);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeUrl, gpxUrls]);
 
   const handleCopyUrl = (url: string, index: number) => {
     navigator.clipboard.writeText(url);
@@ -76,7 +263,50 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
         )}
       </div>
 
-      {/* Selector Buttons for Multiple Track Maps */}
+      {/* Dual View Mode Selector Tabs */}
+      <div className="flex items-center gap-2 border-b border-[#417483]/15 pb-3">
+        <button
+          onClick={() => setActiveViewMode('osm')}
+          className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            activeViewMode === 'osm'
+              ? 'bg-[#0D4D5E] text-white shadow-md shadow-[#0D4D5E]/20 border border-[#0D4D5E]'
+              : 'bg-[#FAFBFB] text-[#0D4D5E] hover:bg-white border border-[#417483]/20'
+          }`}
+        >
+          <Globe className="w-4 h-4 text-[#AAD0D1]" />
+          <span>{uiLang === 'DE' ? 'OpenStreetMap GPS-Kartographie' : 'Mappa GPS OpenStreetMap (OSM)'}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveViewMode('official')}
+          className={`flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            activeViewMode === 'official'
+              ? 'bg-[#0D4D5E] text-white shadow-md shadow-[#0D4D5E]/20 border border-[#0D4D5E]'
+              : 'bg-[#FAFBFB] text-[#0D4D5E] hover:bg-white border border-[#417483]/20'
+          }`}
+        >
+          <Layers className="w-4 h-4 text-[#AAD0D1]" />
+          <span>{uiLang === 'DE' ? 'Offizielle 2D-Karte / Einbettung' : 'Mappa Ufficiale 2D / Integrata'}</span>
+        </button>
+      </div>
+
+      {/* VIEW MODE 1: OpenStreetMap Interactive GPS Route Viewer */}
+      {activeViewMode === 'osm' && (
+        <OpenStreetMapViewer
+          trackName={trackName}
+          gpxPoints={parsedStats?.points || []}
+          segments={segments}
+          hotspots={hotspots}
+          uiLang={uiLang}
+          onSelectSegment={onSelectSegment}
+          onSelectHotspot={onSelectHotspot}
+          onAssignCoordinates={onAssignCoordinates}
+        />
+      )}
+
+      {/* VIEW MODE 2: Official Embedded 2D Map & Selector */}
+      {activeViewMode === 'official' && (
+        <div className="space-y-4">
       {gpxUrls.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {gpxUrls.map((url, idx) => (
@@ -96,7 +326,7 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
 
           {/* Quick Actions for Selected Map */}
           {activeUrl && (
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 flex-wrap">
               <button
                 onClick={() => setShowEmbed(!showEmbed)}
                 className="text-xs font-bold text-[#0D4D5E] bg-[#FAFBFB] hover:bg-white px-2.5 py-1.5 rounded-xl border border-[#417483]/20 transition-all flex items-center gap-1.5 shadow-xs"
@@ -124,28 +354,78 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
               </button>
 
               <a
-                href={activeUrl}
+                href={downloadUrl}
                 target="_blank"
-                referrerPolicy="no-referrer"
+                rel="noopener noreferrer"
                 className="text-xs font-bold bg-[#0D4D5E] hover:bg-[#417483] text-white px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 shadow-sm"
               >
-                <span>{uiLang === 'DE' ? 'Mappa Apri' : 'Apri Mappa 2D'}</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#AAD0D1]" />
+                <Download className="w-3.5 h-3.5 text-[#AAD0D1]" />
+                <span>{isGoogleDrive ? (uiLang === 'DE' ? 'GPX Herunterladen' : 'Scarica GPX') : (uiLang === 'DE' ? 'Mappa Apri' : 'Apri Mappa 2D')}</span>
+              </a>
+
+              <a
+                href={activeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-bold text-[#0D4D5E] bg-[#FAFBFB] hover:bg-white px-2.5 py-1.5 rounded-xl border border-[#417483]/20 transition-all flex items-center gap-1.5 shadow-xs"
+              >
+                <span>{uiLang === 'DE' ? 'Original' : 'Link Diretto'}</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#417483]" />
               </a>
             </div>
           )}
         </div>
       )}
 
-      {/* Embedded Interactive Map Frame */}
+      {/* GPX Track telemetry stats if parsed successfully */}
+      {parsedStats && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-[#FAFBFB] rounded-xl border border-[#417483]/20 text-xs">
+          <div className="flex items-center space-x-2">
+            <Activity className="w-4 h-4 text-[#0D4D5E]" />
+            <div>
+              <span className="text-[10px] uppercase text-[#417483] font-bold block">{uiLang === 'DE' ? 'Distanz' : 'Distanza'}</span>
+              <span className="font-bold text-[#0D4D5E] font-mono text-xs">{parsedStats.distanceKm} km</span>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <ArrowUpRight className="w-4 h-4 text-emerald-600" />
+            <div>
+              <span className="text-[10px] uppercase text-[#417483] font-bold block">{uiLang === 'DE' ? 'Aufstieg' : 'Dislivello +'}</span>
+              <span className="font-bold text-emerald-700 font-mono text-xs">+{parsedStats.eleGain} m</span>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <Mountain className="w-4 h-4 text-blue-600" />
+            <div>
+              <span className="text-[10px] uppercase text-[#417483] font-bold block">{uiLang === 'DE' ? 'Max Höhe' : 'Altitudine Max'}</span>
+              <span className="font-bold text-blue-700 font-mono text-xs">{parsedStats.maxEle} m</span>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <ArrowDownRight className="w-4 h-4 text-amber-600" />
+            <div>
+              <span className="text-[10px] uppercase text-[#417483] font-bold block">{uiLang === 'DE' ? 'Min Höhe' : 'Altitudine Min'}</span>
+              <span className="font-bold text-amber-700 font-mono text-xs">{parsedStats.minEle} m</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Embedded Interactive Map / Drive Frame */}
       {showEmbed && activeUrl && (
         <div className="relative rounded-xl overflow-hidden border border-[#417483]/30 bg-[#FAFBFB] shadow-inner">
           <iframe
-            src={activeUrl}
+            src={embedUrl}
             title={`${trackName} - Tracciato Mappa ${selectedMapIndex + 1}`}
-            className="w-full h-[420px] rounded-xl border-none"
+            className="w-full h-[450px] rounded-xl border-none"
+            allow="autoplay"
             allowFullScreen
           />
+        </div>
+      )}
         </div>
       )}
 
@@ -190,7 +470,7 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
               value={newUrlInput}
               onChange={(e) => setNewUrlInput(e.target.value)}
               className="flex-1 bg-white border border-[#417483]/30 rounded-lg px-3 py-1.5 text-xs text-[#0D4D5E] font-mono focus:border-[#0D4D5E] focus:outline-none"
-              placeholder="Incolla link mappa (es. https://maps.dolomitinordicski.com/...)"
+              placeholder="Incolla link GPX o Google Drive (es. https://drive.google.com/file/d/...)"
             />
             <button
               onClick={handleAddUrl}
@@ -205,3 +485,4 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
     </div>
   );
 };
+

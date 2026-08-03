@@ -43,6 +43,9 @@ export interface Segment {
   videoUrls_de?: string[];
   videoUrls_it?: string[];
   videoUrls_en?: string[];
+  // GPS Location for OpenStreetMap
+  lat?: number;
+  lon?: number;
 }
 
 export interface Hotspot {
@@ -80,6 +83,9 @@ export interface Hotspot {
   videoUrls_de?: string[];
   videoUrls_it?: string[];
   videoUrls_en?: string[];
+  // GPS Location for OpenStreetMap
+  lat?: number;
+  lon?: number;
 }
 
 export interface Track {

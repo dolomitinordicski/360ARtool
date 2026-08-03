@@ -27,6 +27,36 @@
         "version": { "type": "string" },
         "logbook": { "type": "array" }
       }
+    },
+    "user_gpx": {
+      "title": "User Uploaded GPX",
+      "description": "Custom user uploaded GPX track data stored persistently in Firebase.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "points": { "type": "array" },
+        "distanceKm": { "type": "number" },
+        "eleGain": { "type": "number" },
+        "color": { "type": "string" },
+        "trackId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "points"]
+    }
+  },
+  "firestore": {
+    "tracks": {
+      "schema": "tracks",
+      "description": "Main track collection"
+    },
+    "metadata": {
+      "schema": "app_metadata",
+      "description": "Global app metadata"
+    },
+    "user_gpx": {
+      "schema": "user_gpx",
+      "description": "User uploaded GPX files"
     }
   }
 }

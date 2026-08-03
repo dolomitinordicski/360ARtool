@@ -1334,15 +1334,15 @@ export default function App() {
   const getEmbedUrl = (segment: Segment | null) => {
     if (!videoUrl) return "";
     if (segment && segment.start_sec !== null) {
-      return `${videoUrl}?start=${segment.start_sec}&autoplay=1&rel=0`;
+      return `${videoUrl}?start=${segment.start_sec}&autoplay=0&rel=0`;
     }
     if (selectedSegmentId && selectedSegmentId.startsWith("H")) {
       const hs = selectedTrack.hotspots.find(h => h.id === selectedSegmentId);
       if (hs) {
-        return `${videoUrl}?start=${hs.trigger_sec}&autoplay=1&rel=0`;
+        return `${videoUrl}?start=${hs.trigger_sec}&autoplay=0&rel=0`;
       }
     }
-    return `${videoUrl}?rel=0`;
+    return `${videoUrl}?autoplay=0&rel=0`;
   };
 
   const formatTime = (seconds: number | null): string => {
@@ -1848,12 +1848,16 @@ export default function App() {
                   uiLang={uiLang}
                 />
 
-                {/* Interactive GPX Tracks & 2D Map Viewer */}
+                {/* Interactive GPX Tracks & Dual Map Viewer (OpenStreetMap + Official 2D) */}
                 <GpxMapViewer
                   gpxUrls={selectedTrack.gpxUrls || []}
                   trackName={selectedTrack.name}
                   uiLang={uiLang}
+                  segments={selectedTrack.segments}
+                  hotspots={selectedTrack.hotspots}
                   onUpdateGpxUrls={updateTrackGpxUrls}
+                  onSelectSegment={(id) => setSelectedSegmentId(id)}
+                  onSelectHotspot={(id) => setSelectedSegmentId(id)}
                 />
 
                 {/* Info & Garanzia Apertura / Dettagli Paesaggio */}
