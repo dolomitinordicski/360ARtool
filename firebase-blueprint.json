@@ -1,0 +1,32 @@
+{
+  "entities": {
+    "tracks": {
+      "title": "Track",
+      "description": "Cross-country ski track data including segments, hotspots, and localized texts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "name_de": { "type": "string" },
+        "name_it": { "type": "string" },
+        "name_en": { "type": "string" },
+        "description": { "type": "string" },
+        "description_de": { "type": "string" },
+        "description_it": { "type": "string" },
+        "description_en": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "app_metadata": {
+      "title": "App Metadata",
+      "description": "Global metadata such as last updated timestamp, version, and logbook entries.",
+      "type": "object",
+      "properties": {
+        "lastUpdated": { "type": "string" },
+        "version": { "type": "string" },
+        "logbook": { "type": "array" }
+      }
+    }
+  }
+}

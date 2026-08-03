@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Video, 
   Image,
@@ -28,2370 +28,20 @@ import {
   History,
   User,
   Download,
-  Play
+  Play,
+  Database,
+  RotateCcw,
+  Cloud,
+  CloudOff
 } from 'lucide-react';
+import { Segment, Hotspot, Track, LogEntry, Language, ActiveTab, ExportMode } from './types';
+import { tracksData } from './data/tracks';
+import { VideoTimelineBar } from './components/VideoTimelineBar';
+import { GpxMapViewer } from './components/GpxMapViewer';
+import { subscribeToTracks, subscribeToMetadata, saveAllToFirestore, saveTrackToFirestore } from './lib/firebase';
 
-interface Segment {
-  segment_id: string;
-  start_sec: number | null;
-  end_sec: number | null;
-  duration_sec: number;
-  highlight_descrizione_visiva: string;
-  perche_tenerlo: string;
-  confidenza_1_5: number;
-  label: string;
-  tag: string;
-  // Localized values
-  label_de?: string;
-  label_it?: string;
-  label_en?: string;
-  tag_de?: string;
-  tag_it?: string;
-  tag_en?: string;
-  highlight_descrizione_visiva_de?: string;
-  highlight_descrizione_visiva_it?: string;
-  highlight_descrizione_visiva_en?: string;
-  perche_tenerlo_de?: string;
-  perche_tenerlo_it?: string;
-  perche_tenerlo_en?: string;
-  // Deep-dive fields (multilingual)
-  detailedInfo?: string;
-  detailedInfo_de?: string;
-  detailedInfo_it?: string;
-  detailedInfo_en?: string;
-  imageName?: string;
-  imageName_de?: string;
-  imageName_it?: string;
-  imageName_en?: string;
-  videoUrl?: string;
-  videoUrl_de?: string;
-  videoUrl_it?: string;
-  videoUrl_en?: string;
-  // Multiple media supports (multilingual)
-  imageNames?: string[];
-  imageNames_de?: string[];
-  imageNames_it?: string[];
-  imageNames_en?: string[];
-  videoUrls?: string[];
-  videoUrls_de?: string[];
-  videoUrls_it?: string[];
-  videoUrls_en?: string[];
-}
+const initialTracksData: Track[] = tracksData;
 
-interface Hotspot {
-  id: string;
-  name: string;
-  trigger_sec: number;
-  panoee_url: string;
-  infoText?: string;
-  // Localized values
-  name_de?: string;
-  name_it?: string;
-  name_en?: string;
-  infoText_de?: string;
-  infoText_it?: string;
-  infoText_en?: string;
-  // Deep-dive fields (multilingual)
-  detailedInfo?: string;
-  detailedInfo_de?: string;
-  detailedInfo_it?: string;
-  detailedInfo_en?: string;
-  imageName?: string;
-  imageName_de?: string;
-  imageName_it?: string;
-  imageName_en?: string;
-  videoUrl?: string;
-  videoUrl_de?: string;
-  videoUrl_it?: string;
-  videoUrl_en?: string;
-  // Multiple media supports (multilingual)
-  imageNames?: string[];
-  imageNames_de?: string[];
-  imageNames_it?: string[];
-  imageNames_en?: string[];
-  videoUrls?: string[];
-  videoUrls_de?: string[];
-  videoUrls_it?: string[];
-  videoUrls_en?: string[];
-}
-
-interface Track {
-  id: string;
-  prefix: string;
-  name: string;
-  subName: string;
-  videoId: string;
-  durationText: string;
-  videoTitle: string;
-  description: string;
-  pisteText: string;
-  segments: Segment[];
-  hotspots: Hotspot[];
-  workNotes: string;
-  openingGuarantee: string;
-  gpxUrls?: string[];
-  scenicDetails?: string;
-  isPlaceholder?: boolean;
-  // Localized values
-  name_de?: string;
-  name_it?: string;
-  name_en?: string;
-  subName_de?: string;
-  subName_it?: string;
-  subName_en?: string;
-  description_de?: string;
-  description_it?: string;
-  description_en?: string;
-  pisteText_de?: string;
-  pisteText_it?: string;
-  pisteText_en?: string;
-  openingGuarantee_de?: string;
-  openingGuarantee_it?: string;
-  openingGuarantee_en?: string;
-  scenicDetails_de?: string;
-  scenicDetails_it?: string;
-  scenicDetails_en?: string;
-}
-
-const initialTracksData: Track[] = [
-  {
-    "id": "val-casies",
-    "prefix": "L09",
-    "name": "Val Casies / Gsiesertal",
-    "name_de": "Gsiesertal / Val Casies",
-    "name_it": "Val Casies / Gsiesertal",
-    "name_en": "Gsiesertal Valley / Val Casies",
-    "subName": "St. Magdalena - Talschluss",
-    "subName_de": "St. Magdalena - Talschluss",
-    "subName_it": "St. Magdalena - Talschluss",
-    "subName_en": "St. Magdalena - Valley Head",
-    "videoId": "xnXAJmemRpI",
-    "durationText": "07:33 (453s)",
-    "videoTitle": "DolomitiNordicSki Val Casies 360",
-    "description": "Segmentazione narrativa del footage accelerato 6x delle piste St. Magdalena - Talschluss e Rundkurs Mooswald. Piste preparate con eccellenza e garanzia di innevamento dall'8 dicembre. Sullo sfondo della valle aperta si stagliano le spettacolari e panoramiche Dolomiti di Braies.",
-    "description_de": "Narrative Segmentierung des 6-fach beschleunigten Filmmaterials der Loipen St. Magdalena – Talschluss und des Rundkurs Mooswald. Die Loipen sind ab dem 8. Dezember hervorragend präpariert und schneesicher. Im Hintergrund des weiten Tals erheben sich die spektakulären und panoramareichen Pragser Dolomiten.",
-    "description_it": "Segmentazione narrativa del footage accelerato 6x delle piste St. Magdalena - Talschluss e Rundkurs Mooswald. Piste preparate con eccellenza e garanzia di innevamento dall'8 dicembre. Sullo sfondo della valle aperta si stagliano le spettacolari e panoramiche Dolomiti di Braies.",
-    "description_en": "A narrative segmentation of the 6x accelerated footage of the St. Magdalena – Valley Head and Mooswald Loop cross-country ski trails. The trails are perfectly groomed with guaranteed snow from December 8th. In the backdrop of the open valley, the spectacular and panoramic Pragser Dolomites majestically rise.",
-    "pisteText": "St. Magdalena - Talschluss e Rundkurs Mooswald",
-    "pisteText_de": "St. Magdalena – Talschluss und Rundkurs Mooswald",
-    "pisteText_it": "St. Magdalena - Talschluss e Rundkurs Mooswald",
-    "pisteText_en": "St. Magdalena – Valley Head and Mooswald Loop",
-    "openingGuarantee": "Garanzia di apertura piste dall'8 dicembre con battitura impeccabile ad alta qualità Dolomiti NordicSki.",
-    "openingGuarantee_de": "Öffnungsgarantie der Loipen ab 8. Dezember mit einwandfreier Präparierung in hoher Dolomiti NordicSki Qualität.",
-    "openingGuarantee_it": "Garanzia di apertura piste dall'8 dicembre con battitura impeccabile ad alta qualità Dolomiti NordicSki.",
-    "openingGuarantee_en": "Guaranteed trail opening from December 8th with impeccable, high-quality Dolomiti NordicSki grooming.",
-    "scenicDetails": "Sullo sfondo della splendida valle aperta si vedono le maestose e innevate Dolomiti di Braies.",
-    "scenicDetails_de": "Im Hintergrund des weiten, offenen Tals sind die majestätischen und schneebedeckten Pragser Dolomiten zu sehen.",
-    "scenicDetails_it": "Sullo sfondo della splendida valle aperta si vedono le maestose e innevate Dolomiti di Braies.",
-    "scenicDetails_en": "In the background of the splendid open valley, the majestic and snow-covered Pragser Dolomites are visible.",
-    "workNotes": "Rilevati tutti i punti chiave di raccordo con i masi e il bosco Mooswald. Pista pronta.",
-    "hotspots": [
-      {
-        "id": "H09-01",
-        "name": "Centro Fondo S. Maddalena 360°",
-        "trigger_sec": 15,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Centro Fondo S. Maddalena 360°",
-        "name_de": "Langlaufzentrum St. Magdalena 360°",
-        "name_en": "St. Magdalena Cross-Country Ski Centre 360°"
-      },
-      {
-        "id": "H09-02",
-        "name": "Rundkurs Mooswald Vista Braies 360°",
-        "trigger_sec": 260,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Rundkurs Mooswald Vista Braies 360°",
-        "name_de": "Rundkurs Mooswald mit Blick auf die Pragser Dolomiten 360°",
-        "name_en": "Mooswald Loop with Braies Dolomites View 360°"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L09-01a",
-        "start_sec": 0,
-        "end_sec": 45,
-        "duration_sec": 45,
-        "label": "S. Maddalena - Centro Abitato",
-        "tag": "Comunità / Rete locale",
-        "highlight_descrizione_visiva": "Il video si apre con la vista del villaggio di St. Magdalena, mostrando le prime case, campi innevati e la sagoma della caratteristica chiesa sullo sfondo. La pista emerge direttamente dall'abitato, evidenziando l'integrazione del percorso nella vita locale e quotidiana.",
-        "perche_tenerlo": "Mostra l'immersione della pista nel contesto della comunità locale fin dai primi istanti, valorizzando St. Magdalena as punto di partenza e parte integrante dell'esperienza sciistica quotidiana e abitata.",
-        "confidenza_1_5": 5,
-        "label_it": "S. Maddalena - Centro Abitato",
-        "tag_it": "Comunità / Rete locale",
-        "highlight_descrizione_visiva_it": "Il video si apre con la vista del villaggio di St. Magdalena, mostrando le prime case, campi innevati e la sagoma della caratteristica chiesa sullo sfondo. La pista emerge direttamente dall'abitato, evidenziando l'integrazione del percorso nella vita locale e quotidiana.",
-        "perche_tenerlo_it": "Mostra l'immersione della pista nel contesto della comunità locale fin dai primi istanti, valorizzando St. Magdalena as punto di partenza e parte integrante dell'esperienza sciistica quotidiana e abitata.",
-        "label_de": "St. Magdalena – Dorfzentrum",
-        "label_en": "St. Magdalena – Village Centre",
-        "tag_de": "Gemeinschaft / Lokales Netzwerk",
-        "tag_en": "Community / Local Network",
-        "highlight_descrizione_visiva_de": "Das Video beginnt mit dem Blick auf das Dorf St. Magdalena, zeigt die ersten Häuser, verschneite Felder und die charakteristische Kirche im Hintergrund. Die Loipe führt direkt aus dem Ort und betont die nahtlose Integration des Weges in das lokale, alltägliche Leben.",
-        "highlight_descrizione_visiva_en": "The video opens with a view of the village of St. Magdalena, showing the first houses, snowy fields, and the silhouette of the characteristic church in the background. The trail emerges directly from the village, highlighting the integration of the route into local and daily life.",
-        "perche_tenerlo_de": "Es zeigt die Einbettung der Loipe in das lokale Gemeinschaftsleben von den ersten Augenblicken an und hebt St. Magdalena als Ausgangspunkt und integralen Bestandteil des täglichen und belebten Langlauferlebnisses hervor.",
-        "perche_tenerlo_en": "This segment shows the trail's immersion within the local community from the very first moments, highlighting St. Magdalena as a starting point and an integral part of the daily and vibrant skiing experience."
-      },
-      {
-        "segment_id": "L09-01b",
-        "start_sec": 200,
-        "end_sec": 260,
-        "duration_sec": 60,
-        "label": "Talschluss & Talschlusshütte",
-        "tag": "Comunità / Rete locale",
-        "highlight_descrizione_visiva": "Arrivo al Talschluss (fine valle). Si visualizza la Talschlusshütte e altre tradizionali strutture ricettive alpine poste direttamente lungo il percorso lineare, incorniciate da maestose vette innevate. Si notano i punti di ristoro ed elementi della vita alpina.",
-        "perche_tenerlo": "Sottolinea la presenza di servizi ricettivi e luoghi di ristoro tipici direttamente lungo la pista da sci, mostrando il connubio perfetto tra attività sportiva e cultura dell'ospitalità locale.",
-        "confidenza_1_5": 5,
-        "label_it": "Talschluss & Talschlusshütte",
-        "tag_it": "Comunità / Rete locale",
-        "highlight_descrizione_visiva_it": "Arrivo al Talschluss (fine valle). Si visualizza la Talschlusshütte e altre tradizionali strutture ricettive alpine poste direttamente lungo il percorso lineare, incorniciate da maestose vette innevate. Si notano i punti di ristoro ed elementi della vita alpina.",
-        "perche_tenerlo_it": "Sottolinea la presenza di servizi ricettivi e luoghi di ristoro tipici direttamente lungo la pista da sci, mostrando il connubio perfetto tra attività sportiva e cultura dell'ospitalità locale.",
-        "label_de": "Talschluss & Talschlusshütte",
-        "label_en": "Valley Head & Talschlusshütte",
-        "tag_de": "Gemeinschaft / Lokales Netzwerk",
-        "tag_en": "Community / Local Network",
-        "highlight_descrizione_visiva_de": "Ankunft am Talschluss (Ende des Tals). Es werden die Talschlusshütte und andere traditionelle alpine Unterkünfte direkt entlang der linearen Strecke gezeigt, umrahmt von majestätischen schneebedeckten Gipfeln. Rastplätze und Elemente des alpinen Lebens sind erkennbar.",
-        "highlight_descrizione_visiva_en": "Arrival at the Talschluss (valley head). The Talschlusshütte and other traditional alpine accommodations are visible directly along the linear route, framed by majestic snow-covered peaks. Refreshment points and elements of alpine life are noticeable.",
-        "perche_tenerlo_de": "Betont die Präsenz von Unterkünften und typischen Einkehrmöglichkeiten direkt entlang der Loipe und zeigt die perfekte Symbiose zwischen sportlicher Aktivität und lokaler Gastfreundschaft.",
-        "perche_tenerlo_en": "This highlights the presence of typical accommodations and refreshment points directly along the ski trail, showcasing the perfect combination of sporting activity and local hospitality culture."
-      },
-      {
-        "segment_id": "L09-01c",
-        "start_sec": 400,
-        "end_sec": 453,
-        "duration_sec": 53,
-        "label": "Rientro a St. Magdalena & Dolomiti di Braies",
-        "tag": "Comunità / Rete locale",
-        "highlight_descrizione_visiva": "Il loop finale si riavvicina al centro di St. Magdalena. Sullo sfondo dell'ampia e soleggiata valle aperta, si stagliano in tutta la loro maestosa magnificenza le innevate Dolomiti di Braies, offrendo un panorama altamente suggestivo.",
-        "perche_tenerlo": "Rafforza la natura circolare del tracciato, la sua prossimità alla comunità residente, e valorizza l'alto impatto paesaggistico e l'emozione visiva dello sciatore.",
-        "confidenza_1_5": 5,
-        "label_it": "Rientro a St. Magdalena & Dolomiti di Braies",
-        "tag_it": "Comunità / Rete locale",
-        "highlight_descrizione_visiva_it": "Il loop finale si riavvicina al centro di St. Magdalena. Sullo sfondo dell'ampia e soleggiata valle aperta, si stagliano in tutta la loro maestosa magnificenza le innevate Dolomiti di Braies, offrendo un panorama altamente suggestivo.",
-        "perche_tenerlo_it": "Rafforza la natura circolare del tracciato, la sua prossimità alla comunità residente, e valorizza l'alto impatto paesaggistico e l'emozione visiva dello sciatore.",
-        "label_de": "Rückkehr nach St. Magdalena & Pragser Dolomiten",
-        "label_en": "Return to St. Magdalena & Pragser Dolomites",
-        "tag_de": "Gemeinschaft / Lokales Netzwerk",
-        "tag_en": "Community / Local Network",
-        "highlight_descrizione_visiva_de": "Der letzte Rundkurs nähert sich wieder dem Zentrum von St. Magdalena. Vor dem Hintergrund des weiten und sonnigen offenen Tals erheben sich die schneebedeckten Pragser Dolomiten in ihrer ganzen majestätischen Pracht und bieten ein äußerst beeindruckendes Panorama.",
-        "highlight_descrizione_visiva_en": "The final loop approaches the centre of St. Magdalena. Against the backdrop of the wide and sunny open valley, the snow-covered Pragser Dolomites rise in all their majestic magnificence, offering a highly evocative panorama.",
-        "perche_tenerlo_de": "Betont den Rundkurscharakter der Strecke, ihre Nähe zur örtlichen Gemeinschaft und hebt die beeindruckende Landschaft und das visuelle Erlebnis für den Skifahrer hervor.",
-        "perche_tenerlo_en": "This reinforces the circular nature of the trail, its proximity to the resident community, and enhances the high scenic impact and visual emotion for the skier."
-      },
-      {
-        "segment_id": "L09-02a",
-        "start_sec": 45,
-        "end_sec": 135,
-        "duration_sec": 90,
-        "label": "Pista Ampia & Segnaletica Mooswald",
-        "tag": "Sport accessibile",
-        "highlight_descrizione_visiva": "Tratto di pista estremamente ampio, perfettamente battuto sia per la tecnica classica che per lo skating. Sono visibili cartelli segnaletici del percorso Dolomiti NordicSki e sciate fluide in uno spazio inclusivo e sicuro, privo di barriere e dislivelli proibitivi.",
-        "perche_tenerlo": "Esempio perfetto di sport accessibile e inclusivo, dove la larghezza della pista, l'eccellente battitura e la chiara segnaletica offrono un ambiente accogliente per sciatori di ogni livello ed età.",
-        "confidenza_1_5": 5,
-        "label_it": "Pista Ampia & Segnaletica Mooswald",
-        "tag_it": "Sport accessibile",
-        "highlight_descrizione_visiva_it": "Tratto di pista estremamente ampio, perfettamente battuto sia per la tecnica classica che per lo skating. Sono visibili cartelli segnaletici del percorso Dolomiti NordicSki e sciate fluide in uno spazio inclusivo e sicuro, privo di barriere e dislivelli proibitivi.",
-        "perche_tenerlo_it": "Esempio perfetto di sport accessibile e inclusivo, dove la larghezza della pista, l'eccellente battitura e la chiara segnaletica offrono un ambiente accogliente per sciatori di ogni livello ed età.",
-        "label_de": "Breite Loipe & Beschilderung Mooswald",
-        "label_en": "Wide Trail & Mooswald Signage",
-        "tag_de": "Barrierefreier Sport",
-        "tag_en": "Accessible Sport",
-        "highlight_descrizione_visiva_de": "Ein extrem breiter Loipenabschnitt, perfekt präpariert sowohl für die klassische Technik als auch für Skating. Deutliche Wegweiser der Dolomiti NordicSki Strecke sind sichtbar, und sanftes Gleiten in einem inklusiven und sicheren Raum ohne Barrieren oder prohibitive Höhenunterschiede ist möglich.",
-        "highlight_descrizione_visiva_en": "An extremely wide trail section, perfectly groomed for both classic and skating techniques. Dolomiti NordicSki trail markers are visible, along with smooth skiing in an inclusive and safe space, free from barriers or prohibitive elevation changes.",
-        "perche_tenerlo_de": "Ein perfektes Beispiel für zugänglichen und inklusiven Sport, bei dem die Breite der Loipe, die exzellente Präparierung und die klare Beschilderung eine einladende Umgebung für Skiläufer aller Niveaus und Altersgruppen bieten.",
-        "perche_tenerlo_en": "A perfect example of accessible and inclusive sport, where the width of the trail, excellent grooming, and clear signage offer a welcoming environment for skiers of all levels and ages."
-      },
-      {
-        "segment_id": "L09-02b",
-        "start_sec": 260,
-        "end_sec": 360,
-        "duration_sec": 100,
-        "label": "Rundkurs Mooswald - Flussi di Sciatori",
-        "tag": "Sport accessibile",
-        "highlight_descrizione_visiva": "Attraversamento del bosco del Mooswald lungo tracciati spaziosi, pianeggianti e sinuosi. Si incontra segnaletica turistica chiara e flussi ordinati di sciatori in movimento che confermano l'alta frequentazione quotidiana del percorso.",
-        "perche_tenerlo": "Evidenzia l'alta accessibilità e la fruibilità ricreativa della pista, valorizzando la sicurezza garantita dalla segnaletica costante e dai profili altimetrici dolci all'interno del suggestivo bosco.",
-        "confidenza_1_5": 5,
-        "label_it": "Rundkurs Mooswald - Flussi di Sciatori",
-        "tag_it": "Sport accessibile",
-        "highlight_descrizione_visiva_it": "Attraversamento del bosco del Mooswald lungo tracciati spaziosi, pianeggianti e sinuosi. Si incontra segnaletica turistica chiara e flussi ordinati di sciatori in movimento che confermano l'alta frequentazione quotidiana del percorso.",
-        "perche_tenerlo_it": "Evidenzia l'alta accessibilità e la fruibilità ricreativa della pista, valorizzando la sicurezza garantita dalla segnaletica costante e dai profili altimetrici dolci all'interno del suggestivo bosco.",
-        "label_de": "Rundkurs Mooswald – Skiläuferströme",
-        "label_en": "Mooswald Loop – Streams of Skiers",
-        "tag_de": "Barrierefreier Sport",
-        "tag_en": "Accessible Sport",
-        "highlight_descrizione_visiva_de": "Durchquerung des Mooswaldes auf geräumigen, flachen und gewundenen Loipen. Man trifft auf klare touristische Beschilderung und geordnete Ströme von Skiläufern, die die hohe tägliche Frequenz der Strecke bestätigen.",
-        "highlight_descrizione_visiva_en": "Crossing the Mooswald forest along spacious, flat, and winding trails. Clear tourist signage is encountered, along with orderly streams of moving skiers, confirming the high daily frequency of the route.",
-        "perche_tenerlo_de": "Betont die hohe Zugänglichkeit und den Erholungswert der Loipe, wobei die durch ständige Beschilderung und sanfte Höhenprofile im malerischen Wald garantierte Sicherheit hervorgehoben wird.",
-        "perche_tenerlo_en": "This highlights the high accessibility and recreational usability of the trail, emphasizing the safety guaranteed by consistent signage and gentle elevation profiles within the evocative forest."
-      },
-      {
-        "segment_id": "L09-03",
-        "start_sec": null,
-        "end_sec": null,
-        "duration_sec": 0,
-        "label": "Visuale Aerea del Tracciato",
-        "tag": "Tecnologia percorso / GPX",
-        "highlight_descrizione_visiva": "Non visibile nel footage. Trattandosi interamente di una ripresa POV continuativa al livello della neve accelerata 6x per simulare l'esperienza reale dello sciatore sul tracciato, non sono presenti riprese aeree da drone o dall'alto del paesaggio.",
-        "perche_tenerlo": "Nessun segmento aereo disponibile in questa tipologia di video POV; il tracciato viene documentato esclusivamente ad altezza uomo per scopi immersivi e di simulazione percorso.",
-        "confidenza_1_5": 5,
-        "label_it": "Visuale Aerea del Tracciato",
-        "tag_it": "Tecnologia percorso / GPX",
-        "highlight_descrizione_visiva_it": "Non visibile nel footage. Trattandosi interamente di una ripresa POV continuativa al livello della neve accelerata 6x per simulare l'esperienza reale dello sciatore sul tracciato, non sono presenti riprese aeree da drone o dall'alto del paesaggio.",
-        "perche_tenerlo_it": "Nessun segmento aereo disponibile in questa tipologia di video POV; il tracciato viene documentato esclusivamente ad altezza uomo per scopi immersivi e di simulazione percorso.",
-        "label_de": "Luftaufnahme der Loipe",
-        "label_en": "Aerial View of the Trail",
-        "tag_de": "Streckentechnologie / GPX",
-        "tag_en": "Trail Technology / GPX",
-        "highlight_descrizione_visiva_de": "Im Filmmaterial nicht sichtbar. Da es sich ausschließlich um eine kontinuierliche POV-Aufnahme auf Schneeniveau handelt, die 6-fach beschleunigt wurde, um das reale Skifahrerlebnis auf der Loipe zu simulieren, sind keine Drohnenaufnahmen oder Luftaufnahmen der Landschaft vorhanden.",
-        "highlight_descrizione_visiva_en": "Not visible in the footage. As this is entirely a continuous POV shot at snow level, accelerated 6x to simulate the skier's real experience on the trail, there are no drone or aerial shots of the landscape.",
-        "perche_tenerlo_de": "Kein Luftbildsegment in diesem POV-Videotyp verfügbar; die Loipe wird ausschließlich aus Augenhöhe dokumentiert, um immersive Zwecke und Streckensimulation zu erreichen.",
-        "perche_tenerlo_en": "No aerial segment is available in this type of POV video; the trail is documented exclusively at eye-level for immersive purposes and trail simulation."
-      }
-    ],
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/gsiesertal-val-casies.gpx"
-    ]
-  },
-  {
-    "id": "osttirol",
-    "prefix": "L10",
-    "name": "Osttirol / Obertilliach",
-    "subName": "Stadio del Biathlon",
-    "videoId": "K1zvKMSDBqw",
-    "durationText": "11:21 (681s)",
-    "videoTitle": "DolomitiNordicSki Osttirol 360",
-    "description": "Segmentazione narrativa del footage accelerato 6x delle piste Leitertalrunde e Gailrunde, registrato a partire dallo stadio del Biathlon. Eccellenza tecnica e innevamento garantito dall'8 dicembre con moderna tecnologia di snowfarming.",
-    "pisteText": "Leitertalrunde e Gailrunde",
-    "openingGuarantee": "Stagione invernale e sciabilità ottimale garantite a partire dall'8 dicembre grazie anche alle moderne riserve di snowfarming ad Obertilliach.",
-    "scenicDetails": "Vallata incontaminata circondata dalle Alpi Carniche, con tracciati tecnici di livello mondiale.",
-    "workNotes": "Aggiunti hotspot per l'ingresso delle due piste Leitertalrunde e Gailrunde con segnaletica, e configurato l'hotspot trigger dello snowfarming al secondo 10.",
-    "hotspots": [
-      {
-        "id": "H10-01",
-        "name": "Hotspot Obertilliach 360° - Snowfarming",
-        "trigger_sec": 10,
-        "panoee_url": "https://tour.panoee.net/69ef35dcba25600ce14ff749",
-        "name_it": "Hotspot Obertilliach 360° - Snowfarming",
-        "name_de": "Hotspot Obertilliach 360° - Snowfarming",
-        "name_en": "Hotspot Obertilliach 360° - Snowfarming"
-      },
-      {
-        "id": "H10-02",
-        "name": "Bivio Leitertalrunde 360°",
-        "trigger_sec": 180,
-        "panoee_url": "https://tour.panoee.net/69ef35dcba25600ce14ff749",
-        "name_it": "Bivio Leitertalrunde 360°",
-        "name_de": "Abzweigung Leitertalrunde 360°",
-        "name_en": "Leitertalrunde Junction 360°"
-      },
-      {
-        "id": "H10-03",
-        "name": "Innesto Gailrunde 360°",
-        "trigger_sec": 300,
-        "panoee_url": "https://tour.panoee.net/69ef35dcba25600ce14ff749",
-        "name_it": "Innesto Gailrunde 360°",
-        "name_de": "Einstieg Gailrunde 360°",
-        "name_en": "Gailrunde Connection 360°"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L10-01",
-        "start_sec": 0,
-        "end_sec": 45,
-        "duration_sec": 45,
-        "label": "Biathlonzentrum Obertilliach",
-        "tag": "Biathlon / Rete alpina",
-        "highlight_descrizione_visiva": "Partenza e transito all'interno dello stadio del Biathlonzentrum Obertilliach. Sono chiaramente visibili sulla destra le linee di tiro e i bersagli bianchi del poligono, le bandiere dei partner e degli sponsor, e le principali strutture di servizio dello stadio con le imponenti montagne innevate sullo sfondo.",
-        "perche_tenerlo": "Introduce l'infrastruttura sportiva d'eccellenza della pista, caratterizzando immediatamente il tracciato come impianto di allenamento di livello internazionale e punto di snodo nevralgico della rete alpina.",
-        "confidenza_1_5": 5,
-        "label_it": "Biathlonzentrum Obertilliach",
-        "tag_it": "Biathlon / Rete alpina",
-        "highlight_descrizione_visiva_it": "Partenza e transito all'interno dello stadio del Biathlonzentrum Obertilliach. Sono chiaramente visibili sulla destra le linee di tiro e i bersagli bianchi del poligono, le bandiere dei partner e degli sponsor, e le principali strutture di servizio dello stadio con le imponenti montagne innevate sullo sfondo.",
-        "perche_tenerlo_it": "Introduce l'infrastruttura sportiva d'eccellenza della pista, caratterizzando immediatamente il tracciato come impianto di allenamento di livello internazionale e punto di snodo nevralgico della rete alpina.",
-        "label_de": "Biathlonzentrum Obertilliach",
-        "label_en": "Obertilliach Biathlon Centre",
-        "tag_de": "Biathlon / Alpenweites Netz",
-        "tag_en": "Biathlon / Alpine Network",
-        "highlight_descrizione_visiva_de": "Start und Durchfahrt innerhalb des Biathlonzentrums Obertilliach. Rechts sind deutlich die Schießstände und weißen Ziele des Schießplatzes, die Flaggen der Partner und Sponsoren sowie die wichtigsten Serviceeinrichtungen des Stadions mit den imposanten schneebedeckten Bergen im Hintergrund zu sehen.",
-        "highlight_descrizione_visiva_en": "Start and passage within the Obertilliach Biathlon Centre stadium. Clearly visible on the right are the shooting lanes and white targets of the range, the flags of partners and sponsors, and the main service facilities of the stadium with the imposing snow-capped mountains in the background.",
-        "perche_tenerlo_de": "Stellt die erstklassige Sportinfrastruktur der Loipe vor und kennzeichnet die Strecke sofort als internationale Trainingsstätte und neuralgischen Knotenpunkt des alpinen Loipennetzes.",
-        "perche_tenerlo_en": "Introduces the trail's excellent sports infrastructure, immediately characterizing it as an international training facility and a central hub of the alpine trail network."
-      },
-      {
-        "segment_id": "L10-02",
-        "start_sec": 10,
-        "end_sec": 13,
-        "duration_sec": 3,
-        "label": "Snowfarming & Innevamento (Hotspot)",
-        "tag": "Neve / Infrastruttura",
-        "highlight_descrizione_visiva": "HOTSPOT TRIGGER a secondo 10: In questa sezione dello stadio del Biathlon si trova la zona deputata allo snowfarming per lo stoccaggio estivo e la conservazione programmata della neve. Legenda esplicativa: garantisce l'apertura anticipata all'8 dicembre con standard eccellenti.",
-        "perche_tenerlo": "Sottolinea la tecnologia d'avanguardia impiegata per garantire la qualità assoluta del manto nevoso fin dai primi di dicembre, indipendentemente dalle precipitazioni naturali.",
-        "confidenza_1_5": 5,
-        "label_it": "Snowfarming & Innevamento (Hotspot)",
-        "tag_it": "Neve / Infrastruttura",
-        "highlight_descrizione_visiva_it": "HOTSPOT TRIGGER a secondo 10: In questa sezione dello stadio del Biathlon si trova la zona deputata allo snowfarming per lo stoccaggio estivo e la conservazione programmata della neve. Legenda esplicativa: garantisce l'apertura anticipata all'8 dicembre con standard eccellenti.",
-        "perche_tenerlo_it": "Sottolinea la tecnologia d'avanguardia impiegata per garantire la qualità assoluta del manto nevoso fin dai primi di dicembre, indipendentemente dalle precipitazioni naturali.",
-        "label_de": "Snowfarming & Beschneiung (Hotspot)",
-        "label_en": "Snowfarming & Snowmaking (Hotspot)",
-        "tag_de": "Schnee / Infrastruktur",
-        "tag_en": "Snow / Infrastructure",
-        "highlight_descrizione_visiva_de": "HOTSPOT-AUSLÖSER bei Sekunde 10: In diesem Bereich des Biathlonzentrums befindet sich die Snowfarming-Zone für die Sommerlagerung und gezielte Konservierung des Schnees. Erläuterung: Dies gewährleistet eine frühzeitige Eröffnung am 8. Dezember mit exzellenten Standards.",
-        "highlight_descrizione_visiva_en": "HOTSPOT TRIGGER at second 10: This section of the Biathlon Centre is dedicated to snowfarming for summer storage and planned snow preservation. Explanation: This ensures an early opening on December 8th with excellent standards.",
-        "perche_tenerlo_de": "Betont die innovative Technologie, die eingesetzt wird, um die absolute Qualität der Schneedecke bereits Anfang Dezember zu gewährleisten, unabhängig von natürlichen Niederschlägen.",
-        "perche_tenerlo_en": "Highlights the cutting-edge technology used to guarantee the absolute quality of the snow cover from early December, regardless of natural precipitation."
-      },
-      {
-        "segment_id": "L10-03",
-        "start_sec": 360,
-        "end_sec": 400,
-        "duration_sec": 40,
-        "label": "Apertura della Valle (Gailrunde)",
-        "tag": "Confine / Rete paesaggistica",
-        "highlight_descrizione_visiva": "Il tracciato percorre l'ampio e soleggiato fondovalle pianeggiante lungo la Gailrunde. La visuale a 360 gradi mostra la straordinaria apertura paesaggistica della valle del Gail, incorniciata dalle vette delle Alpi Carniche che segnano il confine naturale transfrontaliero tra Austria e Italia.",
-        "perche_tenerlo": "Mostra in modo suggestivo l'apertura paesaggistica della valle e il contesto transfrontaliero della pista, offrendo una sensazione di immensità e integrazione naturale ideale per promuovere la rete sciistica.",
-        "confidenza_1_5": 5,
-        "label_it": "Apertura della Valle (Gailrunde)",
-        "tag_it": "Confine / Rete paesaggistica",
-        "highlight_descrizione_visiva_it": "Il tracciato percorre l'ampio e soleggiato fondovalle pianeggiante lungo la Gailrunde. La visuale a 360 gradi mostra la straordinaria apertura paesaggistica della valle del Gail, incorniciata dalle vette delle Alpi Carniche che segnano il confine naturale transfrontaliero tra Austria e Italia.",
-        "perche_tenerlo_it": "Mostra in modo suggestivo l'apertura paesaggistica della valle e il contesto transfrontaliero della pista, offrendo una sensazione di immensità e integrazione naturale ideale per promuovere la rete sciistica.",
-        "label_de": "Talöffnung (Gailrunde)",
-        "label_en": "Valley Opening (Gailrunde)",
-        "tag_de": "Grenze / Landschaftsnetz",
-        "tag_en": "Border / Scenic Network",
-        "highlight_descrizione_visiva_de": "Die Loipe verläuft durch das weite und sonnige, flache Tal entlang der Gailrunde. Die 360-Grad-Ansicht zeigt die außergewöhnliche landschaftliche Weite des Gailtales, umrahmt von den Gipfeln der Karnischen Alpen, die die natürliche grenzüberschreitende Grenze zwischen Österreich und Italien markieren.",
-        "highlight_descrizione_visiva_en": "The trail runs through the wide and sunny flat valley floor along the Gailrunde. The 360-degree view reveals the extraordinary scenic openness of the Gail Valley, framed by the peaks of the Carnic Alps which mark the natural cross-border frontier between Austria and Italy.",
-        "perche_tenerlo_de": "Zeigt eindrucksvoll die landschaftliche Weite des Tales und den grenzüberschreitenden Kontext der Loipe, was ein Gefühl von Weite und natürlicher Integration vermittelt – ideal zur Förderung des Skigebiets.",
-        "perche_tenerlo_en": "Suggestively showcases the scenic openness of the valley and the cross-border context of the trail, offering a sense of immensity and natural integration ideal for promoting the ski network."
-      },
-      {
-        "segment_id": "L10-04",
-        "start_sec": 180,
-        "end_sec": 195,
-        "duration_sec": 15,
-        "label": "Ingresso Leitertalrunde - Segnaletica",
-        "tag": "Biathlon / Rete alpina",
-        "highlight_descrizione_visiva": "Ingresso sul tracciato Leitertalrunde. Si nota la chiara segnaletica verticale Dolomiti NordicSki che indica la direzione, le pendenze e la difficoltà del percorso.",
-        "perche_tenerlo": "Mostra l'eccellente orientamento, l'infrastruttura di segnaletica chiara e la sicurezza per lo sciatore lungo l'intera rete alpina.",
-        "confidenza_1_5": 5,
-        "label_it": "Ingresso Leitertalrunde - Segnaletica",
-        "tag_it": "Biathlon / Rete alpina",
-        "highlight_descrizione_visiva_it": "Ingresso sul tracciato Leitertalrunde. Si nota la chiara segnaletica verticale Dolomiti NordicSki che indica la direzione, le pendenze e la difficoltà del percorso.",
-        "perche_tenerlo_it": "Mostra l'eccellente orientamento, l'infrastruttura di segnaletica chiara e la sicurezza per lo sciatore lungo l'intera rete alpina.",
-        "label_de": "Einstieg Leitertalrunde - Beschilderung",
-        "label_en": "Leitertalrunde Entrance - Signage",
-        "tag_de": "Biathlon / Alpenweites Netz",
-        "tag_en": "Biathlon / Alpine Network",
-        "highlight_descrizione_visiva_de": "Einstieg in die Leitertalrunde. Die klare vertikale Dolomiti NordicSki Beschilderung, die Richtung, Steigung und Schwierigkeitsgrad der Strecke anzeigt, ist gut sichtbar.",
-        "highlight_descrizione_visiva_en": "Entrance to the Leitertalrunde trail. The clear vertical Dolomiti NordicSki signage is visible, indicating direction, gradients, and difficulty of the route.",
-        "perche_tenerlo_de": "Zeigt die exzellente Orientierung, die klare Beschilderungsinfrastruktur und die Sicherheit für den Skifahrer entlang des gesamten alpinen Loipennetzes.",
-        "perche_tenerlo_en": "Showcases the excellent orientation, clear signage infrastructure, and safety for skiers along the entire alpine network."
-      },
-      {
-        "segment_id": "L10-05",
-        "start_sec": 300,
-        "end_sec": 315,
-        "duration_sec": 15,
-        "label": "Ingresso Gailrunde - Segnaletica",
-        "tag": "Confine / Rete paesaggistica",
-        "highlight_descrizione_visiva": "Punto di innesto con la pista Gailrunde. La segnaletica indica i raccordi della valle del Gail e i rispettivi chilometraggi.",
-        "perche_tenerlo": "Evidenzia la capillarità, il collegamento integrato e l'accessibilità tra le diverse piste nell'area di Obertilliach.",
-        "confidenza_1_5": 5,
-        "label_it": "Ingresso Gailrunde - Segnaletica",
-        "tag_it": "Confine / Rete paesaggistica",
-        "highlight_descrizione_visiva_it": "Punto di innesto con la pista Gailrunde. La segnaletica indica i raccordi della valle del Gail e i rispettivi chilometraggi.",
-        "perche_tenerlo_it": "Evidenzia la capillarità, il collegamento integrato e l'accessibilità tra le diverse piste nell'area di Obertilliach.",
-        "label_de": "Einstieg Gailrunde - Beschilderung",
-        "label_en": "Gailrunde Entrance - Signage",
-        "tag_de": "Grenze / Landschaftsnetz",
-        "tag_en": "Border / Scenic Network",
-        "highlight_descrizione_visiva_de": "Verbindungspunkt mit der Gailrunde Loipe. Die Beschilderung weist auf die Verbindungen im Gailtal und die entsprechenden Kilometrierungen hin.",
-        "highlight_descrizione_visiva_en": "Connection point with the Gailrunde trail. The signage indicates the connections within the Gail Valley and their respective distances.",
-        "perche_tenerlo_de": "Betont die Dichte, die integrierte Anbindung und die Zugänglichkeit zwischen den verschiedenen Loipen im Bereich Obertilliach.",
-        "perche_tenerlo_en": "Highlights the comprehensive nature, integrated connection, and accessibility between the various trails in the Obertilliach area."
-      }
-    ],
-    "name_it": "Osttirol / Obertilliach",
-    "name_de": "Osttirol / Obertilliach",
-    "name_en": "Osttirol / Obertilliach",
-    "subName_it": "Stadio del Biathlon",
-    "subName_de": "Biathlonzentrum",
-    "subName_en": "Biathlon Centre",
-    "description_it": "Segmentazione narrativa del footage accelerato 6x delle piste Leitertalrunde e Gailrunde, registrato a partire dallo stadio del Biathlon. Eccellenza tecnica e innevamento garantito dall'8 dicembre con moderna tecnologia di snowfarming.",
-    "description_de": "Narrative Segmentierung des 6-fach beschleunigten Filmmaterials der Leitertalrunde und Gailrunde Loipen, aufgenommen vom Biathlonzentrum aus. Technische Exzellenz und Schneesicherheit ab dem 8. Dezember dank modernster Snowfarming-Technologie.",
-    "description_en": "Narrative segmentation of 6x accelerated footage of the Leitertalrunde and Gailrunde trails, recorded from the Biathlon Centre. Technical excellence and guaranteed snow from December 8th thanks to modern snowfarming technology.",
-    "pisteText_it": "Leitertalrunde e Gailrunde",
-    "pisteText_de": "Loipen Leitertalrunde und Gailrunde",
-    "pisteText_en": "Leitertalrunde and Gailrunde Trails",
-    "openingGuarantee_it": "Stagione invernale e sciabilità ottimale garantite a partire dall'8 dicembre grazie anche alle moderne riserve di snowfarming ad Obertilliach.",
-    "openingGuarantee_de": "Optimale Wintersaison und Langlaufbedingungen sind ab dem 8. Dezember garantiert, auch dank der modernen Snowfarming-Reserven in Obertilliach.",
-    "openingGuarantee_en": "Optimal winter season and excellent skiing conditions are guaranteed from December 8th, thanks to the modern snowfarming reserves in Obertilliach.",
-    "scenicDetails_it": "Vallata incontaminata circondata dalle Alpi Carniche, con tracciati tecnici di livello mondiale.",
-    "scenicDetails_de": "Unberührtes Tal, umgeben von den Karnischen Alpen, mit Weltklasse-Loipen.",
-    "scenicDetails_en": "Pristine valley surrounded by the Carnic Alps, featuring world-class technical trails.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/osttirol-obertilliach.gpx"
-    ]
-  },
-  {
-    "id": "toblach-nordic-arena",
-    "prefix": "L01",
-    "name": "3 Zinnen Dolomiten – Toblach / Nordic Arena",
-    "subName": "Nordic Arena → Lago di Dobbiaco → Lago di Landro → Cimabanche",
-    "videoId": "chhDt2ZpJKs",
-    "durationText": "06:19 (378s)",
-    "videoTitle": "DolimitiNordicSki Toblach Nordic Arena bis Gemärk Höhlensteintal",
-    "description": "Mappatura e segmentazione narrativa della celebre pista di collegamento tra Dobbiaco e Cimabanche. Attraversa i laghi alpini di Dobbiaco e Landro e si addentra nei parchi naturali con viste uniche sulle Tre Cime di Lavaredo.",
-    "pisteText": "Nordic Arena - Lago di Dobbiaco - Lago di Landro - Cimabanche",
-    "openingGuarantee": "Garanzia apertura dall'8 dicembre. Accesso diretto con treno dalla Val Pusteria, parcheggio alla Nordic Arena. Stesso tracciato ciclabile in estate lungo l'ex ferrovia.",
-    "scenicDetails": "Dalla Nordic Arena di Dobbiaco, tra il Lago di Dobbiaco e il Lago di Landro, fino a Cimabanche con vista sulle Tre Cime di Lavaredo. Attraversa i Parchi Naturali Tre Cime e Fanes-Sennes-Braies. Patrimonio UNESCO Dolomiti.",
-    "workNotes": "Rilevata la sequenza geografica ottimale dei 6 fili narrativi della ditta. Inseriti 5 hotspot strategici a 360° per coprire i punti di interesse culturali e ambientali.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H01-01",
-        "name": "Grand Hotel Toblach & Stazione – Mobilità sostenibile",
-        "trigger_sec": 5,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Grand Hotel Toblach & Stazione – Mobilità sostenibile",
-        "name_de": "Grand Hotel Toblach & Bahnhof – Nachhaltige Mobilität",
-        "name_en": "Grand Hotel Toblach & Station – Sustainable Mobility"
-      },
-      {
-        "id": "H01-02",
-        "name": "Lago di Dobbiaco 360°",
-        "trigger_sec": 45,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Lago di Dobbiaco 360°",
-        "name_de": "Toblacher See 360°",
-        "name_en": "Lake Dobbiaco 360°"
-      },
-      {
-        "id": "H01-03",
-        "name": "Lago di Landro 360°",
-        "trigger_sec": 210,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Lago di Landro 360°",
-        "name_de": "Dürrensee 360°",
-        "name_en": "Lake Landro 360°"
-      },
-      {
-        "id": "H01-04",
-        "name": "Vista Tre Cime di Lavaredo",
-        "trigger_sec": 255,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Vista Tre Cime di Lavaredo",
-        "name_de": "Aussicht Drei Zinnen",
-        "name_en": "View of Tre Cime di Lavaredo"
-      },
-      {
-        "id": "H01-05",
-        "name": "Cimabanche – Confine Veneto / Parco Naturale",
-        "trigger_sec": 365,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Cimabanche – Confine Veneto / Parco Naturale",
-        "name_de": "Cimabanche – Grenze Venetien / Naturpark",
-        "name_en": "Cimabanche – Veneto Border / Nature Park"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L01-01",
-        "start_sec": 35,
-        "end_sec": 65,
-        "duration_sec": 30,
-        "label": "Lago di Dobbiaco - Conca Iniziale",
-        "tag": "Paesaggio lacustre",
-        "highlight_descrizione_visiva": "La pista scorre a ridosso delle rive innevate del Lago di Dobbiaco (Toblacher See). Lo specchio d'acqua ghiacciato si apre sulla destra, circondato dai boschi e sormontato dalle imponenti pareti rocciose circostanti che si riflettono nel fondovalle.",
-        "perche_tenerlo": "Fornisce la prima grande transizione paesaggistica fuori dall'arena sportiva, mostrando la perfetta fusione tra tracciato sciistico e bellezze naturali acquatiche.",
-        "confidenza_1_5": 5,
-        "label_it": "Lago di Dobbiaco - Conca Iniziale",
-        "tag_it": "Paesaggio lacustre",
-        "highlight_descrizione_visiva_it": "La pista scorre a ridosso delle rive innevate del Lago di Dobbiaco (Toblacher See). Lo specchio d'acqua ghiacciato si apre sulla destra, circondato dai boschi e sormontato dalle imponenti pareti rocciose circostanti che si riflettono nel fondovalle.",
-        "perche_tenerlo_it": "Fornisce la prima grande transizione paesaggistica fuori dall'arena sportiva, mostrando la perfetta fusione tra tracciato sciistico e bellezze naturali acquatiche.",
-        "label_de": "Toblacher See - Anfangskessel",
-        "label_en": "Lake Dobbiaco - Initial Basin",
-        "tag_de": "Seenlandschaft",
-        "tag_en": "Lake Landscape",
-        "highlight_descrizione_visiva_de": "Die Loipe verläuft entlang der verschneiten Ufer des Toblacher Sees. Die gefrorene Wasserfläche öffnet sich auf der rechten Seite, umgeben von Wäldern und überragt von den imposanten Felswänden, die sich im Talboden spiegeln.",
-        "highlight_descrizione_visiva_en": "The trail runs along the snowy shores of Lake Dobbiaco. The frozen body of water opens up on the right, surrounded by forests and overlooked by imposing rock faces that reflect in the valley bottom.",
-        "perche_tenerlo_de": "Dieser Abschnitt bietet den ersten großen landschaftlichen Übergang außerhalb der Sportarena und zeigt die perfekte Verschmelzung von Langlaufloipe und aquatischen Naturschönheiten.",
-        "perche_tenerlo_en": "It provides the first major scenic transition outside the sports arena, showcasing the perfect fusion between the ski trail and aquatic natural beauty."
-      },
-      {
-        "segment_id": "L01-02",
-        "start_sec": 85,
-        "end_sec": 115,
-        "duration_sec": 30,
-        "label": "Tracciato della Ex-Ferrovia delle Dolomiti",
-        "tag": "Infrastruttura e Sostenibilità",
-        "highlight_descrizione_visiva": "La pista procede rettilinea, ampia e pianeggiante su un sedime chiaramente artificiale, tipico della vecchia linea ferroviaria dismessa. Si notano i raccordi regolari e la sede larga che d'estate funge da pista ciclabile d'eccellenza.",
-        "perche_tenerlo": "Valorizza la doppia stagionalità dell'infrastruttura (ciclabile estiva / pista fondo invernale), un esempio straordinario di riconversione ecosostenibile del territorio.",
-        "confidenza_1_5": 5,
-        "label_it": "Tracciato della Ex-Ferrovia delle Dolomiti",
-        "tag_it": "Infrastruttura e Sostenibilità",
-        "highlight_descrizione_visiva_it": "La pista procede rettilinea, ampia e pianeggiante su un sedime chiaramente artificiale, tipico della vecchia linea ferroviaria dismessa. Si notano i raccordi regolari e la sede larga che d'estate funge da pista ciclabile d'eccellenza.",
-        "perche_tenerlo_it": "Valorizza la doppia stagionalità dell'infrastruttura (ciclabile estiva / pista fondo invernale), un esempio straordinario di riconversione ecosostenibile del territorio.",
-        "label_de": "Strecke der ehemaligen Dolomitenbahn",
-        "label_en": "Former Dolomite Railway Track",
-        "tag_de": "Infrastruktur und Nachhaltigkeit",
-        "tag_en": "Infrastructure and Sustainability",
-        "highlight_descrizione_visiva_de": "Die Loipe verläuft geradlinig, breit und flach auf einem deutlich künstlich angelegten Bahndamm, typisch für die alte stillgelegte Eisenbahnstrecke. Man erkennt die regelmäßigen Anschlüsse und die breite Trasse, die im Sommer als hervorragender Radweg dient.",
-        "highlight_descrizione_visiva_en": "The trail proceeds straight, wide, and flat on a clearly artificial embankment, typical of the old disused railway line. Regular connections and the wide path, which serves as an excellent cycling route in summer, are noticeable.",
-        "perche_tenerlo_de": "Dieser Abschnitt unterstreicht die doppelte Saisonalität der Infrastruktur (Sommerradweg / Winterlanglaufloipe), ein außergewöhnliches Beispiel für die umweltfreundliche Umnutzung des Gebiets.",
-        "perche_tenerlo_en": "It highlights the dual seasonality of the infrastructure (summer cycling path / winter cross-country ski trail), an extraordinary example of eco-sustainable land conversion."
-      },
-      {
-        "segment_id": "L01-03",
-        "start_sec": 245,
-        "end_sec": 275,
-        "duration_sec": 30,
-        "label": "Punto Panoramico Tre Cime di Lavaredo",
-        "tag": "Patrimonio UNESCO",
-        "highlight_descrizione_visiva": "All'improvviso, la valle di Landro si apre lateralmente rivelando in lontananza la celebre silhouette nord delle Tre Cime di Lavaredo, incorniciate dalle nuvole e dalle maestose cime dolomitiche circostanti.",
-        "perche_tenerlo": "Si tratta dell'inquadratura più celebre, iconica e dal valore promozionale inestimabile di tutta la rete Dolomiti NordicSki.",
-        "confidenza_1_5": 5,
-        "label_it": "Punto Panoramico Tre Cime di Lavaredo",
-        "tag_it": "Patrimonio UNESCO",
-        "highlight_descrizione_visiva_it": "All'improvviso, la valle di Landro si apre lateralmente rivelando in lontananza la celebre silhouette nord delle Tre Cime di Lavaredo, incorniciate dalle nuvole e dalle maestose cime dolomitiche circostanti.",
-        "perche_tenerlo_it": "Si tratta dell'inquadratura più celebre, iconica e dal valore promozionale inestimabile di tutta la rete Dolomiti NordicSki.",
-        "label_de": "Aussichtspunkt Drei Zinnen",
-        "label_en": "Panoramic Viewpoint Tre Cime di Lavaredo",
-        "tag_de": "UNESCO Welterbe",
-        "tag_en": "UNESCO World Heritage",
-        "highlight_descrizione_visiva_de": "Plötzlich öffnet sich das Höhlensteintal seitlich und enthüllt in der Ferne die berühmte Nordsilhouette der Drei Zinnen, umrahmt von Wolken und den majestätischen umliegenden Dolomitengipfeln.",
-        "highlight_descrizione_visiva_en": "Suddenly, the Landro Valley opens up laterally, revealing in the distance the famous northern silhouette of the Tre Cime di Lavaredo, framed by clouds and the majestic surrounding Dolomite peaks.",
-        "perche_tenerlo_de": "Dies ist die berühmteste, ikonischste und von unschätzbarem Werbewerteste Aufnahme des gesamten Dolomiti NordicSki Netzwerks.",
-        "perche_tenerlo_en": "This is the most famous, iconic, and invaluable promotional shot of the entire Dolomiti NordicSki network."
-      },
-      {
-        "segment_id": "L01-04",
-        "start_sec": 195,
-        "end_sec": 225,
-        "duration_sec": 30,
-        "label": "Lago di Landro - Lo Specchio del Cristallo",
-        "tag": "Paesaggio montano",
-        "highlight_descrizione_visiva": "La telecamera transita lungo la piana ghiacciata del Lago di Landro (Dürrensee). Sullo sfondo si erge imponente il Gruppo del Cristallo, ricoperto di ghiaccio e neve, che domina il panorama a sud.",
-        "perche_tenerlo": "Rappresenta il secondo grande corpo idrico del percorso, caratterizzato da un ambiente selvaggio e montano decisamente più aspro rispetto al Lago di Dobbiaco.",
-        "confidenza_1_5": 5,
-        "label_it": "Lago di Landro - Lo Specchio del Cristallo",
-        "tag_it": "Paesaggio montano",
-        "highlight_descrizione_visiva_it": "La telecamera transita lungo la piana ghiacciata del Lago di Landro (Dürrensee). Sullo sfondo si erge imponente il Gruppo del Cristallo, ricoperto di ghiaccio e neve, che domina il panorama a sud.",
-        "perche_tenerlo_it": "Rappresenta il secondo grande corpo idrico del percorso, caratterizzato da un ambiente selvaggio e montano decisamente più aspro rispetto al Lago di Dobbiaco.",
-        "label_de": "Dürrensee - Spiegel des Cristallo",
-        "label_en": "Lake Landro - Mirror of Cristallo",
-        "tag_de": "Berglandschaft",
-        "tag_en": "Mountain Landscape",
-        "highlight_descrizione_visiva_de": "Die Kamera fährt entlang der gefrorenen Ebene des Dürrensees. Im Hintergrund erhebt sich imposant die von Eis und Schnee bedeckte Cristallo-Gruppe, die das Panorama im Süden beherrscht.",
-        "highlight_descrizione_visiva_en": "The camera passes along the frozen plain of Lake Landro (Dürrensee). In the background, the imposing Cristallo Group, covered in ice and snow, dominates the southern panorama.",
-        "perche_tenerlo_de": "Dieser Abschnitt repräsentiert das zweite große Gewässer der Strecke, das sich durch eine deutlich rauere, wildere Berglandschaft auszeichnet als der Toblacher See.",
-        "perche_tenerlo_en": "It represents the second major body of water along the route, characterized by a wilder and considerably harsher mountain environment compared to Lake Dobbiaco."
-      },
-      {
-        "segment_id": "L01-05",
-        "start_sec": null,
-        "end_sec": null,
-        "duration_sec": 0,
-        "label": "Resti Storici del Forte e Trincee di Landro",
-        "tag": "Cultura e Storia",
-        "highlight_descrizione_visiva": "Nessun elemento bellico visibile. A causa della spessa coltre nevosa invernale e della prospettiva POV focalizzata sulla pista da fondo, i ruderi del Forte di Landro e le fortificazioni della Prima Guerra Mondiale rimangono coperti o esterni all'inquadratura.",
-        "perche_tenerlo": "Dichiarazione onesta e accurata della mancata visibilità degli elementi storici a causa delle condizioni invernali e dell'angolazione POV della telecamera.",
-        "confidenza_1_5": 5,
-        "label_it": "Resti Storici del Forte e Trincee di Landro",
-        "tag_it": "Cultura e Storia",
-        "highlight_descrizione_visiva_it": "Nessun elemento bellico visibile. A causa della spessa coltre nevosa invernale e della prospettiva POV focalizzata sulla pista da fondo, i ruderi del Forte di Landro e le fortificazioni della Prima Guerra Mondiale rimangono coperti o esterni all'inquadratura.",
-        "perche_tenerlo_it": "Dichiarazione onesta e accurata della mancata visibilità degli elementi storici a causa delle condizioni invernali e dell'angolazione POV della telecamera.",
-        "label_de": "Historische Überreste des Forts und der Schützengräben von Landro",
-        "label_en": "Historical Remains of Landro Fort and Trenches",
-        "tag_de": "Kultur und Geschichte",
-        "tag_en": "Culture and History",
-        "highlight_descrizione_visiva_de": "Keine militärischen Elemente sichtbar. Aufgrund der dicken winterlichen Schneedecke und der POV-Perspektive, die sich auf die Langlaufloipe konzentriert, bleiben die Ruinen des Fort Landro und die Befestigungsanlagen des Ersten Weltkriegs verdeckt oder außerhalb des Blickfeldes.",
-        "highlight_descrizione_visiva_en": "No visible military elements. Due to the thick winter snow cover and the POV perspective focused on the cross-country ski trail, the ruins of Landro Fort and the World War I fortifications remain covered or outside the frame.",
-        "perche_tenerlo_de": "Ehrliche und präzise Darstellung der mangelnden Sichtbarkeit der historischen Elemente aufgrund der winterlichen Bedingungen und des POV-Kamerawinkels.",
-        "perche_tenerlo_en": "Honest and accurate statement regarding the lack of visibility of historical elements due to winter conditions and the camera's POV angle."
-      },
-      {
-        "segment_id": "L01-06",
-        "start_sec": 135,
-        "end_sec": 165,
-        "duration_sec": 30,
-        "label": "Ingresso nei Parchi Naturali Protetti",
-        "tag": "Ambiente Protetto",
-        "highlight_descrizione_visiva": "La pista si restringe leggermente addentrandosi in un fitto bosco incontaminato, segnalato da tabelloni informativi in legno. Ci troviamo all'interno del Parco Naturale Tre Cime e Fanes-Sennes-Braies.",
-        "perche_tenerlo": "Sottolinea l'elevato valore ecologico ed ambientale della pista, che si snoda attraverso aree protette sottoposte a rigorosa tutela paesaggistica.",
-        "confidenza_1_5": 4,
-        "label_it": "Ingresso nei Parchi Naturali Protetti",
-        "tag_it": "Ambiente Protetto",
-        "highlight_descrizione_visiva_it": "La pista si restringe leggermente addentrandosi in un fitto bosco incontaminato, segnalato da tabelloni informativi in legno. Ci troviamo all'interno del Parco Naturale Tre Cime e Fanes-Sennes-Braies.",
-        "perche_tenerlo_it": "Sottolinea l'elevato valore ecologico ed ambientale della pista, che si snoda attraverso aree protette sottoposte a rigorosa tutela paesaggistica.",
-        "label_de": "Eingang zu den geschützten Naturparks",
-        "label_en": "Entrance to Protected Nature Parks",
-        "tag_de": "Geschützte Umwelt",
-        "tag_en": "Protected Environment",
-        "highlight_descrizione_visiva_de": "Die Loipe verengt sich leicht und führt in einen dichten, unberührten Wald, der durch hölzerne Informationstafeln gekennzeichnet ist. Wir befinden uns innerhalb des Naturparks Drei Zinnen und Fanes-Sennes-Prags.",
-        "highlight_descrizione_visiva_en": "The trail narrows slightly, entering a dense, untouched forest, marked by wooden information boards. We are inside the Three Peaks and Fanes-Sennes-Braies Nature Park.",
-        "perche_tenerlo_de": "Dieser Abschnitt unterstreicht den hohen ökologischen und umweltrelevanten Wert der Loipe, die sich durch streng geschützte Landschaftsgebiete schlängelt.",
-        "perche_tenerlo_en": "It emphasizes the high ecological and environmental value of the trail, which winds through protected areas subject to strict landscape conservation."
-      },
-      {
-        "segment_id": "L01-07",
-        "start_sec": 260,
-        "end_sec": 290,
-        "duration_sec": 30,
-        "label": "Sguardo Finale verso il Monte Cristallo e le Tre Cime",
-        "tag": "Momento Apice",
-        "highlight_descrizione_visiva": "Inquadratura mozzafiato con vista grandangolare sul massiccio del Cristallo e lo squarcio laterale verso le Tre Cime. Il sole illumina la neve fresca tracciata perfettamente dai gatti delle nevi.",
-        "perche_tenerlo": "Costituisce il culmine estetico dell'intero itinerario, perfetto per essere utilizzato as immagine di copertina e simbolo dell'esperienza sciistica E-DNS.",
-        "confidenza_1_5": 5,
-        "label_it": "Sguardo Finale verso il Monte Cristallo e le Tre Cime",
-        "tag_it": "Momento Apice",
-        "highlight_descrizione_visiva_it": "Inquadratura mozzafiato con vista grandangolare sul massiccio del Cristallo e lo squarcio laterale verso le Tre Cime. Il sole illumina la neve fresca tracciata perfettamente dai gatti delle nevi.",
-        "perche_tenerlo_it": "Costituisce il culmine estetico dell'intero itinerario, perfetto per essere utilizzato as immagine di copertina e simbolo dell'esperienza sciistica E-DNS.",
-        "label_de": "Finaler Blick auf den Monte Cristallo und die Drei Zinnen",
-        "label_en": "Final View towards Monte Cristallo and the Tre Cime",
-        "tag_de": "Höhepunkt",
-        "tag_en": "Climax Moment",
-        "highlight_descrizione_visiva_de": "Atemberaubende Weitwinkelaufnahme mit Blick auf das Cristallo-Massiv und den seitlichen Durchbruch zu den Drei Zinnen. Die Sonne beleuchtet den perfekt von den Pistenraupen präparierten Neuschnee.",
-        "highlight_descrizione_visiva_en": "Breathtaking wide-angle shot with a view of the Cristallo massif and a lateral glimpse towards the Tre Cime. The sun illuminates the fresh snow, perfectly groomed by the snowcats.",
-        "perche_tenerlo_de": "Dies stellt den ästhetischen Höhepunkt der gesamten Route dar, perfekt geeignet als Titelbild und Symbol des E-DNS Skierlebnisses.",
-        "perche_tenerlo_en": "It constitutes the aesthetic climax of the entire itinerary, perfect for use as a cover image and symbol of the E-DNS skiing experience."
-      }
-    ],
-    "name_it": "3 Zinnen Dolomiten – Toblach / Nordic Arena",
-    "name_de": "3 Zinnen Dolomiten – Toblach / Nordic Arena",
-    "name_en": "3 Zinnen Dolomiten – Toblach / Nordic Arena",
-    "description_it": "Mappatura e segmentazione narrativa della celebre pista di collegamento tra Dobbiaco e Cimabanche. Attraversa i laghi alpini di Dobbiaco e Landro e si addentra nei parchi naturali con viste uniche sulle Tre Cime di Lavaredo.",
-    "description_de": "Detaillierte Beschreibung und narrative Segmentierung der bekannten Verbindungsloipe zwischen Toblach und Cimabanche. Sie führt vorbei an den Bergseen Toblacher See und Dürrensee und taucht ein in Naturparks mit einzigartigen Ausblicken auf die Drei Zinnen.",
-    "description_en": "Narrative mapping and segmentation of the renowned connecting trail between Dobbiaco and Cimabanche. It passes by Lake Dobbiaco and Lake Landro, delving into natural parks with unique views of the Tre Cime di Lavaredo.",
-    "subName_de": "Nordic Arena → Toblacher See → Dürrensee → Cimabanche",
-    "subName_en": "Nordic Arena → Lake Dobbiaco → Lake Landro → Cimabanche",
-    "pisteText_de": "Nordic Arena - Toblacher See - Dürrensee - Cimabanche",
-    "pisteText_en": "Nordic Arena - Lake Dobbiaco - Lake Landro - Cimabanche",
-    "openingGuarantee_de": "Öffnungsgarantie ab 8. Dezember. Direkter Zugang mit dem Zug aus dem Pustertal, Parkplätze an der Nordic Arena. Im Sommer dient die Strecke entlang der ehemaligen Eisenbahnlinie als Radweg.",
-    "openingGuarantee_en": "Opening guaranteed from December 8th. Direct access by train from Val Pusteria, parking at the Nordic Arena. The same route serves as a cycling path in summer along the former railway line.",
-    "scenicDetails_de": "Von der Nordic Arena in Toblach, zwischen dem Toblacher See und dem Dürrensee, bis nach Cimabanche mit Blick auf die Drei Zinnen. Die Loipe führt durch die Naturparks Drei Zinnen und Fanes-Sennes-Prags – UNESCO Welterbe Dolomiten.",
-    "scenicDetails_en": "From the Nordic Arena in Dobbiaco, between Lake Dobbiaco and Lake Landro, all the way to Cimabanche with views of the Tre Cime di Lavaredo. It crosses the Three Peaks and Fanes-Sennes-Braies Nature Parks. UNESCO World Heritage Dolomites.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/toblach-nordic-arena.gpx"
-    ]
-  },
-  {
-    "id": "braies-plaetzwiese",
-    "prefix": "L02",
-    "name": "3 Zinnen Dolomiten – Prags / Plätzwiese-Braies",
-    "subName": "Höhenloipe – Altopiano di Plätzwiese",
-    "videoId": "o1Rd6m48s_k",
-    "durationText": "04:21 (261s)",
-    "videoTitle": "DolimitiNordicSki Prags   Plätzwiese",
-    "description": "Mappatura e segmentazione narrativa della pista Höhenloipe sull'Altopiano di Plätzwiese a Braies. Un tracciato ad alta quota nel Parco Naturale Fanes-Sennes-Braies con viste spettacolari sulle vette dolomitiche patrimonio UNESCO.",
-    "pisteText": "Höhenloipe – Altopiano di Plätzwiese",
-    "openingGuarantee": "Pista d'alta quota con innevamento naturale garantito. Accesso da Braies/Prags con navetta o a piedi dall'altopiano. La Höhenloipe è tra le piste panoramiche più spettacolari della rete DNS.",
-    "scenicDetails": "Altopiano di Plätzwiese nel Parco Fanes Sennes Braies, con vista aperta sulle Dolomiti patrimonio UNESCO. Terra della leggenda di Fanes. La Höhenloipe percorre l'altopiano ad alta quota con panorami a 360° sulle catene dolomitiche.",
-    "workNotes": "Mappatura completata dei 7 fili narrativi di Dolomiti NordicSki. Configurato l'hotspot virtuale di rimando al Lago di Braies dal punto di partenza e i 3 hotspot panoramici e geologici dell'altopiano.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H02-01",
-        "name": "Lago di Braies 360° – Punto di partenza altopiano",
-        "trigger_sec": 5,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Lago di Braies 360° – Punto di partenza altopiano",
-        "name_de": "Lago di Braies 360° – Ausgangspunkt Hochplateau",
-        "name_en": "Lago di Braies 360° – High Plateau Starting Point"
-      },
-      {
-        "id": "H02-02",
-        "name": "Höhenloipe – Vista panoramica altopiano",
-        "trigger_sec": 125,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Höhenloipe – Vista panoramica altopiano",
-        "name_de": "Höhenloipe – Panoramablick Hochplateau",
-        "name_en": "Höhenloipe – Panoramic View High Plateau"
-      },
-      {
-        "id": "H02-03",
-        "name": "Geologia Dolomiti UNESCO",
-        "trigger_sec": 25,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Geologia Dolomiti UNESCO",
-        "name_de": "Geologie der UNESCO Dolomiten",
-        "name_en": "Geology of the UNESCO Dolomites"
-      },
-      {
-        "id": "H02-04",
-        "name": "Leggenda di Fanes – Atmosfera",
-        "trigger_sec": 165,
-        "panoee_url": "https://tour.panoee.net/69ef35551f0f6b7c7468f0bb",
-        "name_it": "Leggenda di Fanes – Atmosfera",
-        "name_de": "Fanes-Legende – Atmosphäre",
-        "name_en": "Legend of Fanes – Atmosphere"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L02-01",
-        "start_sec": 15,
-        "end_sec": 45,
-        "duration_sec": 30,
-        "label": "Geologia e Pareti Dolomitiche UNESCO",
-        "tag": "Paesaggio dolomitico",
-        "highlight_descrizione_visiva": "Il tracciato si addentra nell'altopiano aperto sormontato dalle monumentali e verticali pareti rocciose chiare di Croda Rossa e Monte Cristallo, simboli della geologia delle Dolomiti patrimonio UNESCO.",
-        "perche_tenerlo": "Fornisce la contestualizzazione geologica fondamentale del tracciato, esaltando il valore del paesaggio dolomitico incontaminato e riconosciuto dall'UNESCO.",
-        "confidenza_1_5": 5,
-        "label_it": "Geologia e Pareti Dolomitiche UNESCO",
-        "tag_it": "Paesaggio dolomitico",
-        "highlight_descrizione_visiva_it": "Il tracciato si addentra nell'altopiano aperto sormontato dalle monumentali e verticali pareti rocciose chiare di Croda Rossa e Monte Cristallo, simboli della geologia delle Dolomiti patrimonio UNESCO.",
-        "perche_tenerlo_it": "Fornisce la contestualizzazione geologica fondamentale del tracciato, esaltando il valore del paesaggio dolomitico incontaminato e riconosciuto dall'UNESCO.",
-        "label_de": "Geologie und Dolomitenwände der UNESCO",
-        "label_en": "Geology and UNESCO Dolomite Walls",
-        "tag_de": "Dolomitenlandschaft",
-        "tag_en": "Dolomite Landscape",
-        "highlight_descrizione_visiva_de": "Die Loipe führt in das offene Hochplateau hinein, überragt von den monumentalen und vertikalen, hellen Felswänden der Croda Rossa und des Monte Cristallo, Symbole der UNESCO-Dolomitengeologie.",
-        "highlight_descrizione_visiva_en": "The trail leads into the open high plateau, dominated by the monumental and vertical light rock faces of Croda Rossa and Monte Cristallo, symbols of the geology of the UNESCO Dolomites.",
-        "perche_tenerlo_de": "Bietet die grundlegende geologische Kontextualisierung der Loipe, die den Wert der unberührten und von der UNESCO anerkannten Dolomitenlandschaft hervorhebt.",
-        "perche_tenerlo_en": "Provides fundamental geological context for the trail, highlighting the value of the pristine UNESCO-recognized Dolomite landscape."
-      },
-      {
-        "segment_id": "L02-02",
-        "start_sec": 65,
-        "end_sec": 95,
-        "duration_sec": 30,
-        "label": "Höhenloipe - Tracciato Tecnico d'Alta Quota",
-        "tag": "Pista tecnica",
-        "highlight_descrizione_visiva": "Inquadratura focalizzata sulle caratteristiche tecniche della pista Höhenloipe, con continui saliscendi, curve sagomate perfettamente e pendenze sfidanti che esaltano la preparazione d'alta quota vicino ai rifugi Plätzwiese e Dürrenstein.",
-        "perche_tenerlo": "Mostra la tecnicità, la reattività del fondo ad alta quota e la superba battitura della pista, ideale per l'allenamento agonistico e amatoriale.",
-        "confidenza_1_5": 5,
-        "label_it": "Höhenloipe - Tracciato Tecnico d'Alta Quota",
-        "tag_it": "Pista tecnica",
-        "highlight_descrizione_visiva_it": "Inquadratura focalizzata sulle caratteristiche tecniche della pista Höhenloipe, con continui saliscendi, curve sagomate perfettamente e pendenze sfidanti che esaltano la preparazione d'alta quota vicino ai rifugi Plätzwiese e Dürrenstein.",
-        "perche_tenerlo_it": "Mostra la tecnicità, la reattività del fondo ad alta quota e la superba battitura della pista, ideale per l'allenamento agonistico e amatoriale.",
-        "label_de": "Höhenloipe – Anspruchsvolle Höhenloipe",
-        "label_en": "Höhenloipe – Technical High-Altitude Trail",
-        "tag_de": "Technische Loipe",
-        "tag_en": "Technical Trail",
-        "highlight_descrizione_visiva_de": "Fokus auf die technischen Merkmale der Höhenloipe, mit ständigen Auf- und Abstiegen, perfekt modellierten Kurven und anspruchsvollen Steigungen, die die Höhenpräparierung in der Nähe der Hütten Plätzwiese und Dürrenstein hervorheben.",
-        "highlight_descrizione_visiva_en": "Focus on the technical characteristics of the Höhenloipe trail, with continuous ascents and descents, perfectly shaped curves, and challenging gradients that emphasize the high-altitude preparation near the Plätzwiese and Dürrenstein huts.",
-        "perche_tenerlo_de": "Zeigt die technische Beschaffenheit, die Reaktivität des hochalpinen Untergrunds und die hervorragende Präparierung der Loipe, ideal für Wettkampf- und Freizeittraining.",
-        "perche_tenerlo_en": "Highlights the technical nature, the responsiveness of the high-altitude terrain, and the superb grooming of the trail, ideal for competitive and amateur training."
-      },
-      {
-        "segment_id": "L02-03",
-        "start_sec": 115,
-        "end_sec": 145,
-        "duration_sec": 30,
-        "label": "La Conca Panoramica dell'Altopiano",
-        "tag": "Panorama aperto",
-        "highlight_descrizione_visiva": "Il percorso raggiunge il punto di massima ampiezza visiva sulla conca dell'altopiano di Plätzwiese, offrendo una sensazionale vista a 360 gradi sotto un cielo terso circondato da cime innevate.",
-        "perche_tenerlo": "Questo segmento rappresenta il respiro panoramico e la maestosità dell'orizzonte ad alta quota, elemento chiave per attrarre amanti della natura.",
-        "confidenza_1_5": 5,
-        "label_it": "La Conca Panoramica dell'Altopiano",
-        "tag_it": "Panorama aperto",
-        "highlight_descrizione_visiva_it": "Il percorso raggiunge il punto di massima ampiezza visiva sulla conca dell'altopiano di Plätzwiese, offrendo una sensazionale vista a 360 gradi sotto un cielo terso circondato da cime innevate.",
-        "perche_tenerlo_it": "Questo segmento rappresenta il respiro panoramico e la maestosità dell'orizzonte ad alta quota, elemento chiave per attrarre amanti della natura.",
-        "label_de": "Der Panoramakessel des Hochplateaus",
-        "label_en": "The Panoramic Basin of the High Plateau",
-        "tag_de": "Offenes Panorama",
-        "tag_en": "Open Panorama",
-        "highlight_descrizione_visiva_de": "Der Weg erreicht den Punkt der größten Weitsicht über den Kessel des Plätzwiese Hochplateaus und bietet einen sensationellen 360-Grad-Blick unter klarem Himmel, umgeben von schneebedeckten Gipfeln.",
-        "highlight_descrizione_visiva_en": "The route reaches the point of maximum visual expanse over the basin of the Plätzwiese High Plateau, offering a sensational 360-degree view under a clear sky, surrounded by snow-covered peaks.",
-        "perche_tenerlo_de": "Dieses Segment repräsentiert die Weite des Panoramas und die Majestät des hochalpinen Horizonts, ein Schlüsselelement, um Naturliebhaber anzuziehen.",
-        "perche_tenerlo_en": "This segment represents the panoramic breadth and majesty of the high-altitude horizon, a key element to attract nature lovers."
-      },
-      {
-        "segment_id": "L02-04",
-        "start_sec": 155,
-        "end_sec": 185,
-        "duration_sec": 30,
-        "label": "Luci e Ombre nella Terra di Fanes",
-        "tag": "Leggende alpine",
-        "highlight_descrizione_visiva": "Il tracciato scorre lambendo i margini dei fitti boschi alpini e rocce suggestive, dove i giochi di luce, ombre e i contrasti della neve ricreano l'atmosfera misteriosa e fiabesca della celebre leggenda ladina di Fanes.",
-        "perche_tenerlo": "Aggiunge un prezioso filo narrativo culturale e mitologico al percorso sciistico, arricchendo l'esperienza sportiva con il folklore locale.",
-        "confidenza_1_5": 4,
-        "label_it": "Luci e Ombre nella Terra di Fanes",
-        "tag_it": "Leggende alpine",
-        "highlight_descrizione_visiva_it": "Il tracciato scorre lambendo i margini dei fitti boschi alpini e rocce suggestive, dove i giochi di luce, ombre e i contrasti della neve ricreano l'atmosfera misteriosa e fiabesca della celebre leggenda ladina di Fanes.",
-        "perche_tenerlo_it": "Aggiunge un prezioso filo narrativo culturale e mitologico al percorso sciistico, arricchendo l'esperienza sportiva con il folklore locale.",
-        "label_de": "Lichter und Schatten im Land von Fanes",
-        "label_en": "Lights and Shadows in the Land of Fanes",
-        "tag_de": "Alpenlegenden",
-        "tag_en": "Alpine Legends",
-        "highlight_descrizione_visiva_de": "Die Loipe verläuft entlang der Ränder dichter Alpenwälder und eindrucksvoller Felsen, wo das Spiel von Licht und Schatten sowie die Schneekontraste die geheimnisvolle und märchenhafte Atmosphäre der berühmten ladinischen Fanes-Legende wiederaufleben lassen.",
-        "highlight_descrizione_visiva_en": "The trail winds along the edges of dense alpine forests and impressive rocks, where the interplay of light, shadow, and snow contrasts recreate the mysterious and fairytale atmosphere of the famous Ladin legend of Fanes.",
-        "perche_tenerlo_de": "Fügt dem Langlauferlebnis einen wertvollen kulturellen und mythologischen Erzählstrang hinzu und bereichert das Sporterlebnis mit lokaler Folklore.",
-        "perche_tenerlo_en": "Adds a valuable cultural and mythological narrative thread to the cross-country skiing route, enriching the sporting experience with local folklore."
-      },
-      {
-        "segment_id": "L02-05",
-        "start_sec": null,
-        "end_sec": null,
-        "duration_sec": 0,
-        "label": "Alta Via n.1 e Memoria Storica",
-        "tag": "Storia e Memoria",
-        "highlight_descrizione_visiva": "Nessun elemento storico o della celebre Alta Via n.1 risulta visibile nel footage POV a causa della spessa coltre nevosa invernale e della focalizzazione della telecamera sul piano pista.",
-        "perche_tenerlo": "Dichiarazione onesta e accurata della mancata visibilità degli elementi storici e dei sentieri dell'Alta Via n.1 in condizioni invernali.",
-        "confidenza_1_5": 5,
-        "label_it": "Alta Via n.1 e Memoria Storica",
-        "tag_it": "Storia e Memoria",
-        "highlight_descrizione_visiva_it": "Nessun elemento storico o della celebre Alta Via n.1 risulta visibile nel footage POV a causa della spessa coltre nevosa invernale e della focalizzazione della telecamera sul piano pista.",
-        "perche_tenerlo_it": "Dichiarazione onesta e accurata della mancata visibilità degli elementi storici e dei sentieri dell'Alta Via n.1 in condizioni invernali.",
-        "label_de": "Alta Via Nr. 1 und Historische Erinnerung",
-        "label_en": "Alta Via No. 1 and Historical Memory",
-        "tag_de": "Geschichte und Erinnerung",
-        "tag_en": "History and Memory",
-        "highlight_descrizione_visiva_de": "Aufgrund der dicken Schneedecke im Winter und der Fokussierung der Kamera auf die Loipe sind im POV-Filmmaterial keine historischen Elemente oder der berühmten Alta Via Nr. 1 sichtbar.",
-        "highlight_descrizione_visiva_en": "No historical elements or those of the famous Alta Via No. 1 are visible in the POV footage due to the thick winter snow cover and the camera's focus on the trail surface.",
-        "perche_tenerlo_de": "Ehrliche und präzise Darstellung der mangelnden Sichtbarkeit historischer Elemente und der Wege der Alta Via Nr. 1 unter winterlichen Bedingungen.",
-        "perche_tenerlo_en": "Honest and accurate statement regarding the non-visibility of historical elements and the paths of Alta Via No. 1 under winter conditions."
-      },
-      {
-        "segment_id": "L02-06",
-        "start_sec": 190,
-        "end_sec": 220,
-        "duration_sec": 30,
-        "label": "Area Protetta del Parco Fanes-Sennes-Braies",
-        "tag": "Parco Naturale",
-        "highlight_descrizione_visiva": "La pista scorre sinuosa e perfettamente integrata nel paesaggio naturale protetto, dove sono visibili cartelli e segnaletica in legno che marcano l'ingresso e la tutela del Parco Naturale Fanes-Sennes-Braies.",
-        "perche_tenerlo": "Evidenzia la sostenibilità ecologica del comprensorio sciistico Dolomiti NordicSki e l'importanza del turismo consapevole in un'area naturale altamente protetta.",
-        "confidenza_1_5": 5,
-        "label_it": "Area Protetta del Parco Fanes-Sennes-Braies",
-        "tag_it": "Parco Naturale",
-        "highlight_descrizione_visiva_it": "La pista scorre sinuosa e perfettamente integrata nel paesaggio naturale protetto, dove sono visibili cartelli e segnaletica in legno che marcano l'ingresso e la tutela del Parco Naturale Fanes-Sennes-Braies.",
-        "perche_tenerlo_it": "Evidenzia la sostenibilità ecologica del comprensorio sciistico Dolomiti NordicSki e l'importanza del turismo consapevole in un'area naturale altamente protetta.",
-        "label_de": "Schutzgebiet des Naturparks Fanes-Sennes-Braies",
-        "label_en": "Protected Area of Fanes-Sennes-Braies Nature Park",
-        "tag_de": "Naturpark",
-        "tag_en": "Nature Park",
-        "highlight_descrizione_visiva_de": "Die Loipe schlängelt sich harmonisch in die geschützte Naturlandschaft ein, wo Holzschilder und Wegweiser den Eingang und den Schutz des Naturparks Fanes-Sennes-Braies markieren.",
-        "highlight_descrizione_visiva_en": "The trail winds sinuously and perfectly integrated into the protected natural landscape, where wooden signs and markers are visible, indicating the entrance and protection of the Fanes-Sennes-Braies Nature Park.",
-        "perche_tenerlo_de": "Unterstreicht die ökologische Nachhaltigkeit des Dolomiti NordicSki Skigebiets und die Bedeutung eines bewussten Tourismus in einem streng geschützten Naturgebiet.",
-        "perche_tenerlo_en": "Highlights the ecological sustainability of the Dolomiti NordicSki cross-country skiing area and the importance of conscious tourism in a highly protected natural area."
-      },
-      {
-        "segment_id": "L02-07",
-        "start_sec": 225,
-        "end_sec": 255,
-        "duration_sec": 30,
-        "label": "L'Essenza Unica di Plätzwiese",
-        "tag": "Momento Apice",
-        "highlight_descrizione_visiva": "Il segmento definitivo del video, con un'inquadratura di eccezionale impatto estetico che cattura lo sciatore solitario che scivola sull'altopiano sconfinato baciato dal sole, con le maestose montagne sullo sfondo.",
-        "perche_tenerlo": "È l'immagine manifesto perfetta per Plätzwiese, in grado di comunicare all'istante l'esclusività e la pace profonda di questa esperienza sciistica.",
-        "confidenza_1_5": 5,
-        "label_it": "L'Essenza Unica di Plätzwiese",
-        "tag_it": "Momento Apice",
-        "highlight_descrizione_visiva_it": "Il segmento definitivo del video, con un'inquadratura di eccezionale impatto estetico che cattura lo sciatore solitario che scivola sull'altopiano sconfinato baciato dal sole, con le maestose montagne sullo sfondo.",
-        "perche_tenerlo_it": "È l'immagine manifesto perfetta per Plätzwiese, in grado di comunicare all'istante l'esclusività e la pace profonda di questa esperienza sciistica.",
-        "label_de": "Das Einzigartige Wesen der Plätzwiese",
-        "label_en": "The Unique Essence of Plätzwiese",
-        "tag_de": "Höhepunkt",
-        "tag_en": "Highlight Moment",
-        "highlight_descrizione_visiva_de": "Das entscheidende Segment des Videos, mit einer Aufnahme von außergewöhnlicher ästhetischer Wirkung, die den einsamen Skifahrer einfängt, der über das sonnenverwöhnte, unendliche Hochplateau gleitet, mit den majestätischen Bergen im Hintergrund.",
-        "highlight_descrizione_visiva_en": "The definitive segment of the video, featuring a shot of exceptional aesthetic impact that captures the solitary skier gliding across the boundless, sun-kissed high plateau, with majestic mountains in the background.",
-        "perche_tenerlo_de": "Es ist das perfekte Manifestbild für die Plätzwiese, das sofort die Exklusivität und tiefe Ruhe dieses Langlauferlebnisses vermittelt.",
-        "perche_tenerlo_en": "It is the perfect iconic image for Plätzwiese, capable of instantly conveying the exclusivity and profound peace of this cross-country skiing experience."
-      }
-    ],
-    "name_it": "3 Zinnen Dolomiten – Prags / Plätzwiese-Braies",
-    "name_de": "3 Zinnen Dolomiten – Prags / Plätzwiese",
-    "name_en": "3 Zinnen Dolomiten – Prags / Plätzwiese-Braies",
-    "description_it": "Mappatura e segmentazione narrativa della pista Höhenloipe sull'Altopiano di Plätzwiese a Braies. Un tracciato ad alta quota nel Parco Naturale Fanes-Sennes-Braies con viste spettacolari sulle vette dolomitiche patrimonio UNESCO.",
-    "description_de": "Kartierung und narrative Segmentierung der Höhenloipe auf dem Plätzwiese Hochplateau in Prags. Eine Höhenloipe im Naturpark Fanes-Sennes-Braies mit spektakulären Ausblicken auf die UNESCO-Dolomitengipfel.",
-    "description_en": "Mapping and narrative segmentation of the Höhenloipe trail on the Plätzwiese High Plateau in Braies. A high-altitude track in the Fanes-Sennes-Braies Nature Park with spectacular views of the UNESCO Dolomite peaks.",
-    "subName_de": "Höhenloipe – Plätzwiese Hochplateau",
-    "subName_en": "High-Altitude Trail – Plätzwiese High Plateau",
-    "pisteText_de": "Höhenloipe – Plätzwiese Hochplateau",
-    "pisteText_en": "High-Altitude Trail – Plätzwiese High Plateau",
-    "openingGuarantee_de": "Höhenloipe mit garantierter Naturschneesicherheit. Zugang von Prags mit dem Shuttlebus oder zu Fuß vom Hochplateau. Die Höhenloipe zählt zu den spektakulärsten Panoramaloipen des DNS-Netzwerks.",
-    "openingGuarantee_en": "High-altitude trail with guaranteed natural snow. Access from Braies/Prags by shuttle or on foot from the high plateau. The Höhenloipe is among the most spectacular panoramic trails in the DNS network.",
-    "scenicDetails_de": "Das Plätzwiese Hochplateau im Naturpark Fanes-Sennes-Braies, mit freiem Blick auf die UNESCO-Dolomiten. Land der Fanes-Legende. Die Höhenloipe führt über das Hochplateau mit 360°-Panoramablicken auf die Dolomitenketten.",
-    "scenicDetails_en": "The Plätzwiese High Plateau in the Fanes-Sennes-Braies Nature Park, with open views of the UNESCO Dolomites. Land of the Fanes legend. The Höhenloipe traverses the high-altitude plateau with 360° panoramic views of the Dolomite mountain ranges.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/braies-plaetzwiese.gpx"
-    ]
-  },
-  {
-    "id": "antholz-see",
-    "prefix": "L04",
-    "name": "Antholzertal / Anterselva – Biathlonzentrum & Antholzer See",
-    "subName": "Südtirol Arena → Lago di Anterselva → Passo Stalle",
-    "videoId": "EhGiPqWaWKw",
-    "durationText": "03:39 (219s)",
-    "videoTitle": "DolomitiNordicSki Anterselva Antholzertal Antholzer See Seeloipe",
-    "description": "STRADA B — Un percorso volto all'eccellenza sportiva, alla wilderness alpina e alle connessioni transfrontaliere. Il tracciato d'alta quota unisce l'iconica Südtirol Arena, venue olimpica dei Giochi Milano-Cortina 2026, con il maestoso scenario del Lago di Anterselva protetto dalle Vedrette di Ries e l'accesso al Passo Stalle confinante con l'Austria.",
-    "pisteText": "Loipe della Südtirol Arena, anello del Lago di Anterselva e raccordo per Passo Stalle",
-    "openingGuarantee": "La Südtirol Arena garantisce 20 km di loipe olimpiche con neve tecnica tutto l'inverno. Stessa venue delle Olimpiadi Milano-Cortina 2026. Apertura dall'8 dicembre, standard World Cup IBU.",
-    "scenicDetails": "Dalla Südtirol Arena olimpica (1.600 m) al Lago di Anterselva ghiacciato nel Parco Naturale Vedrette di Ries, fino al Passo Stalle (2.052 m) — porta verso il Tirolo austriaco e il Parco Nazionale degli Alti Tauri. La più grande area protetta d'Europa.",
-    "workNotes": "STRADA B — eccellenza e abbondanza narrativa. Venue olimpica Milano-Cortina 2026 con massima capienza spettatori di tutti i Giochi (19.000). Record Mondiali 2007: 117.000 spettatori in una settimana. 5+1 hotspot informativi: arena, biathlon spiegato, innevamento, lago, passo stalle, parco naturale. Passo Stalle = link narrativo con Osttirol/Obertilliach: stessa rete transfrontaliera, Defereggental in mezzo. Certificazione GSTC sostenibilità per il Biathlon Center. Nota: H04-02 riprende i dati di Oberrasen (Strada A) ma in chiave positiva — stessa tecnologia, eccellenza.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H04-01",
-        "name": "Südtirol Arena – Venue Olimpica Milano-Cortina 2026",
-        "trigger_sec": 25,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "infoText": "• Costruita 1969, aperta 1971\n• Impianto più alto del World Cup IBU: 1.600 m slm\n• Capienza: fino a 19.000 spettatori (configurazione olimpica) / 21.000 totali (14.500 seduti + 6.500 lungo pista)\n• Venue con la più alta capienza spettatori di tutti i Giochi Milano-Cortina 2026\n• 6 edizioni Mondiali: 1975, 1976, 1983, 1995, 2007, 2020\n• World Cup IBU ogni gennaio da oltre 50 anni\n• Mondiali 2007: 117.000 spettatori in una settimana, picco 23.000 in un solo giorno\n• World Cup normale: ~60.000 spettatori paganti in 4 giorni\n• Modernizzata 2007 e 2024 per le Olimpiadi\n• 20 km di loipe perfettamente preparate\n• Certificazione GSTC per sostenibilità\n• La più importante competizione di sport invernali in Italia",
-        "name_it": "Südtirol Arena – Venue Olimpica Milano-Cortina 2026",
-        "infoText_it": "• Costruita 1969, aperta 1971\n• Impianto più alto del World Cup IBU: 1.600 m slm\n• Capienza: fino a 19.000 spettatori (configurazione olimpica) / 21.000 totali (14.500 seduti + 6.500 lungo pista)\n• Venue con la più alta capienza spettatori di tutti i Giochi Milano-Cortina 2026\n• 6 edizioni Mondiali: 1975, 1976, 1983, 1995, 2007, 2020\n• World Cup IBU ogni gennaio da oltre 50 anni\n• Mondiali 2007: 117.000 spettatori in una settimana, picco 23.000 in un solo giorno\n• World Cup normale: ~60.000 spettatori paganti in 4 giorni\n• Modernizzata 2007 e 2024 per le Olimpiadi\n• 20 km di loipe perfettamente preparate\n• Certificazione GSTC per sostenibilità\n• La più importante competizione di sport invernali in Italia",
-        "name_de": "Südtirol Arena – Olympische Wettkampfstätte Milano-Cortina 2026",
-        "name_en": "Südtirol Arena – Milano-Cortina 2026 Olympic Venue",
-        "infoText_de": "• Erbaut 1969, eröffnet 1971\n• Höchste Anlage im IBU Weltcup: 1.600 m ü.d.M.\n• Kapazität: bis zu 19.000 Zuschauer (Olympia-Konfiguration) / 21.000 insgesamt (14.500 Sitzplätze + 6.500 entlang der Loipe)\n• Wettkampfstätte mit der höchsten Zuschauerkapazität aller Spiele Milano-Cortina 2026\n• 6 Weltmeisterschaften: 1975, 1976, 1983, 1995, 2007, 2020\n• IBU Weltcup jedes Jahr im Januar seit über 50 Jahren\n• Weltmeisterschaften 2007: 117.000 Zuschauer in einer Woche, Spitzenwert 23.000 an einem einzigen Tag\n• Normaler Weltcup: ~60.000 zahlende Zuschauer an 4 Tagen\n• Modernisiert 2007 und 2024 für die Olympischen Spiele\n• 20 km perfekt präparierte Loipen\n• GSTC-Zertifizierung für Nachhaltigkeit\n• Der wichtigste Wintersportwettbewerb in Italien",
-        "infoText_en": "• Built 1969, opened 1971\n• Highest venue of the IBU World Cup: 1,600 m above sea level\n• Capacity: up to 19,000 spectators (Olympic configuration) / 21,000 total (14,500 seated + 6,500 along the track)\n• Venue with the highest spectator capacity of all Milano-Cortina 2026 Games\n• 6 World Championships: 1975, 1976, 1983, 1995, 2007, 2020\n• IBU World Cup every January for over 50 years\n• 2007 World Championships: 117,000 spectators in one week, peak of 23,000 in a single day\n• Normal World Cup: ~60,000 paying spectators over 4 days\n• Modernized in 2007 and 2024 for the Olympics\n• 20 km of perfectly prepared trails\n• GSTC certification for sustainability\n• The most important winter sports competition in Italy"
-      },
-      {
-        "id": "H04-01b",
-        "name": "Cos'è il Biathlon – lo sport più televisivo degli sport invernali",
-        "trigger_sec": 35,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "infoText": "• Combinazione di sci di fondo + tiro a segno\n• Origine: tradizione militare scandinava, cacciatori nordici su sci con fucile\n• Dal 1960 sport olimpico (Squaw Valley)\n• Il più seguito sport invernale in TV in Europa: milioni di spettatori per ogni gara World Cup\n• Poligono: 5 bersagli a 50 m di distanza\n  - Tiro a terra (prone): bersaglio 4,5 cm di diametro\n  - Tiro in piedi (standing): bersaglio 11,5 cm\n• Ogni bersaglio mancato = 1 minuto di penalità (o giro del poligono da 150 m)\n• Distanze gara: Sprint 7,5/10 km, Inseguimento 10/12,5 km, Mass Start 12,5/15 km, Individuale 15/20 km, Staffetta 4x6/4x7,5 km\n• La difficoltà: abbassare il battito cardiaco da 180 bpm (in gara) a livello sufficiente per mirare in pochi secondi — concentrazione + resistenza fisica\n• Anterselva ospita il World Cup IBU ogni gennaio da oltre 50 anni: uno degli appuntamenti fissi più amati del calendario invernale europeo",
-        "name_it": "Cos'è il Biathlon – lo sport più televisivo degli sport invernali",
-        "infoText_it": "• Combinazione di sci di fondo + tiro a segno\n• Origine: tradizione militare scandinava, cacciatori nordici su sci con fucile\n• Dal 1960 sport olimpico (Squaw Valley)\n• Il più seguito sport invernale in TV in Europa: milioni di spettatori per ogni gara World Cup\n• Poligono: 5 bersagli a 50 m di distanza\n  - Tiro a terra (prone): bersaglio 4,5 cm di diametro\n  - Tiro in piedi (standing): bersaglio 11,5 cm\n• Ogni bersaglio mancato = 1 minuto di penalità (o giro del poligono da 150 m)\n• Distanze gara: Sprint 7,5/10 km, Inseguimento 10/12,5 km, Mass Start 12,5/15 km, Individuale 15/20 km, Staffetta 4x6/4x7,5 km\n• La difficoltà: abbassare il battito cardiaco da 180 bpm (in gara) a livello sufficiente per mirare in pochi secondi — concentrazione + resistenza fisica\n• Anterselva ospita il World Cup IBU ogni gennaio da oltre 50 anni: uno degli appuntamenti fissi più amati del calendario invernale europeo",
-        "name_de": "Was ist Biathlon – der meistgesehene Wintersport im Fernsehen",
-        "name_en": "What is Biathlon – the most televised winter sport",
-        "infoText_de": "• Kombination aus Langlauf + Sportschießen\n• Ursprung: skandinavische Militärtradition, nordische Jäger auf Skiern mit Gewehr\n• Seit 1960 olympische Sportart (Squaw Valley)\n• Der meistgesehene Wintersport im Fernsehen in Europa: Millionen von Zuschauern pro Weltcup-Rennen\n• Schießstand: 5 Ziele in 50 m Entfernung\n  - Liegendschießen (prone): Ziel 4,5 cm Durchmesser\n  - Stehendschießen (standing): Ziel 11,5 cm\n• Jedes verfehlte Ziel = 1 Minute Zeitstrafe (oder 150 m Strafrunde)\n• Wettkampfdistanzen: Sprint 7,5/10 km, Verfolgung 10/12,5 km, Massenstart 12,5/15 km, Einzel 15/20 km, Staffel 4x6/4x7,5 km\n• Die Herausforderung: den Herzschlag von 180 bpm (im Wettkampf) in wenigen Sekunden auf ein ausreichendes Niveau zum Zielen zu senken — Konzentration + körperliche Ausdauer\n• Antholz ist seit über 50 Jahren jeden Januar Gastgeber des IBU Weltcups: eines der beliebtesten Fixpunkte im europäischen Winterkalender",
-        "infoText_en": "• Combination of cross-country skiing + target shooting\n• Origin: Scandinavian military tradition, Nordic hunters on skis with rifles\n• Olympic sport since 1960 (Squaw Valley)\n• The most-watched winter sport on TV in Europe: millions of spectators for each World Cup race\n• Shooting range: 5 targets at 50 m distance\n  - Prone shooting: 4.5 cm diameter target\n  - Standing shooting: 11.5 cm target\n• Each missed target = 1 minute penalty (or 150 m penalty loop)\n• Race distances: Sprint 7.5/10 km, Pursuit 10/12.5 km, Mass Start 12.5/15 km, Individual 15/20 km, Relay 4x6/4x7.5 km\n• The challenge: lowering the heart rate from 180 bpm (during the race) to a sufficient level to aim in a few seconds — concentration + physical endurance\n• Anterselva has hosted the IBU World Cup every January for over 50 years: one of the most beloved fixed events on the European winter calendar"
-      },
-      {
-        "id": "H04-02",
-        "name": "Innevamento olimpico – i numeri reali",
-        "trigger_sec": 65,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "infoText": "• 60.000 m³ neve prodotta/anno per il Biathlon Center\n• Costo ~4,50 €/m³, totale ~270.000 €/stagione solo neve\n• Trasporto interno neve nello stadio: ~30.000 €/stagione\n• Standard World Cup: curve fino a 8m larghezza, 50 cm spessore neve minimo\n• Acqua: ~930-1.020 litri per giornata sciatore\n• Energia: 5-6 kWh per giornata sciatore\n• CO₂ innevamento: 120-1.230g per giornata sciatore\n• Per confronto: trasporto casa-piste = 50-75% delle emissioni totali della vacanza sci\n• Energia: prevalentemente da fonti rinnovabili (Ökostrom)\n• Fonte: Aigner, Mayer, Steiger 2026 + DNS Statusbericht",
-        "name_it": "Innevamento olimpico – i numeri reali",
-        "infoText_it": "• 60.000 m³ neve prodotta/anno per il Biathlon Center\n• Costo ~4,50 €/m³, totale ~270.000 €/stagione solo neve\n• Trasporto interno neve nello stadio: ~30.000 €/stagione\n• Standard World Cup: curve fino a 8m larghezza, 50 cm spessore neve minimo\n• Acqua: ~930-1.020 litri per giornata sciatore\n• Energia: 5-6 kWh per giornata sciatore\n• CO₂ innevamento: 120-1.230g per giornata sciatore\n• Per confronto: trasporto casa-piste = 50-75% delle emissioni totali della vacanza sci\n• Energia: prevalentemente da fonti rinnovabili (Ökostrom)\n• Fonte: Aigner, Mayer, Steiger 2026 + DNS Statusbericht",
-        "name_de": "Olympische Beschneiung – die wahren Zahlen",
-        "name_en": "Olympic Snowmaking – the real numbers",
-        "infoText_de": "• 60.000 m³ Kunstschnee/Jahr für das Biathlonzentrum\n• Kosten ~4,50 €/m³, insgesamt ~270.000 €/Saison nur für Schnee\n• Interner Schneetransport im Stadion: ~30.000 €/Saison\n• Weltcup-Standard: Kurven bis zu 8 m Breite, mind. 50 cm Schneehöhe\n• Wasser: ~930-1.020 Liter pro Skifahrer-Tag\n• Energie: 5-6 kWh pro Skifahrer-Tag\n• CO₂-Emissionen Beschneiung: 120-1.230 g pro Skifahrer-Tag\n• Zum Vergleich: Transport Heim-Loipe = 50-75% der gesamten Emissionen des Skiurlaubs\n• Energie: hauptsächlich aus erneuerbaren Quellen (Ökostrom)\n• Quelle: Aigner, Mayer, Steiger 2026 + DNS Statusbericht",
-        "infoText_en": "• 60,000 m³ of snow produced annually for the Biathlon Centre\n• Cost ~€4.50/m³, total ~€270,000/season for snow alone\n• Internal snow transport within the stadium: ~€30,000/season\n• World Cup Standard: curves up to 8m wide, minimum 50 cm snow depth\n• Water: ~930-1,020 litres per skier-day\n• Energy: 5-6 kWh per skier-day\n• CO₂ snowmaking: 120-1,230g per skier-day\n• For comparison: home-to-slopes transport = 50-75% of total ski holiday emissions\n• Energy: predominantly from renewable sources (green electricity)\n• Source: Aigner, Mayer, Steiger 2026 + DNS Status Report"
-      },
-      {
-        "id": "H04-03",
-        "name": "Lago di Anterselva / Antholzer See",
-        "trigger_sec": 95,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "infoText": "• Quota: 1.642 m slm\n• Terzo lago naturale più grande dell'Alto Adige\n• Nel Parco Naturale Vedrette di Ries-Aurina\n• In inverno: lago ghiacciato, pattinaggio sul ghiaccio\n• Sentiero naturalistico attorno al lago: 16 stazioni informative, inaugurato 2003\n• Estate: giro lago accessibile anche con carrozzina\n• Navetta 2 laghi (estate): dal Biathlon Center fino al Passo Stalle e Lago Obersee\n• Alto Adige conta oltre 400 laghi, la maggior parte sopra i 2.000 m",
-        "name_it": "Lago di Anterselva / Antholzer See",
-        "infoText_it": "• Quota: 1.642 m slm\n• Terzo lago naturale più grande dell'Alto Adige\n• Nel Parco Naturale Vedrette di Ries-Aurina\n• In inverno: lago ghiacciato, pattinaggio sul ghiaccio\n• Sentiero naturalistico attorno al lago: 16 stazioni informative, inaugurato 2003\n• Estate: giro lago accessibile anche con carrozzina\n• Navetta 2 laghi (estate): dal Biathlon Center fino al Passo Stalle e Lago Obersee\n• Alto Adige conta oltre 400 laghi, la maggior parte sopra i 2.000 m",
-        "name_de": "Antholzer See",
-        "name_en": "Lake Anterselva / Antholzer See",
-        "infoText_de": "• Höhe: 1.642 m ü.d.M.\n• Drittgrößter Natursee Südtirols\n• Im Naturpark Rieserferner-Ahrn\n• Im Winter: zugefrorener See, Eislaufen\n• Naturlehrpfad um den See: 16 Infostationen, eröffnet 2003\n• Sommer: Seerundweg auch mit Kinderwagen zugänglich\n• 2-Seen-Shuttle (Sommer): vom Biathlonzentrum bis zum Staller Sattel und Obersee\n• Südtirol zählt über 400 Seen, die meisten über 2.000 m",
-        "infoText_en": "• Altitude: 1,642 m above sea level\n• Third largest natural lake in South Tyrol\n• In the Vedrette di Ries-Aurina Nature Park\n• In winter: frozen lake, ice skating\n• Nature trail around the lake: 16 information stations, opened 2003\n• Summer: lake circuit also accessible with a stroller\n• 2-Lakes Shuttle (summer): from the Biathlon Centre to Stalle Pass and Lake Obersee\n• South Tyrol boasts over 400 lakes, most of them above 2,000 m"
-      },
-      {
-        "id": "H04-04",
-        "name": "Passo Stalle / Staller Sattel – confine Europa",
-        "trigger_sec": 165,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "infoText": "• Quota: 2.052 m slm\n• Confine Italia-Austria: Alto Adige / Tirolo Orientale\n• Collega Val di Anterselva con Defereggental austriaca\n• Confine tra 2 parchi naturali: Vedrette di Ries (IT) e Alti Tauri (AT) — la più grande area protetta d'Europa\n• Curiosità: traffico a senso unico alternato con semaforo (15 minuti per direzione) per larghezza stradale 2,5 m\n• Oltre il passo: Lago Obersee (2.016 m) e rifugio Staller Alm / Alpengasthaus\n• In inverno: strada chiusa ai veicoli, aperta come tracciato fondo/escursionistico e slittino\n• Storia: via dei contrabbandieri; nel lago Obersee ritrovata una canoa di 1.000 anni fa\n• Connessione DNS: da qui si raggiunge la rete Defereggental e Osttirol (Obertilliach)",
-        "name_it": "Passo Stalle / Staller Sattel – confine Europa",
-        "infoText_it": "• Quota: 2.052 m slm\n• Confine Italia-Austria: Alto Adige / Tirolo Orientale\n• Collega Val di Anterselva con Defereggental austriaca\n• Confine tra 2 parchi naturali: Vedrette di Ries (IT) e Alti Tauri (AT) — la più grande area protetta d'Europa\n• Curiosità: traffico a senso unico alternato con semaforo (15 minuti per direzione) per larghezza stradale 2,5 m\n• Oltre il passo: Lago Obersee (2.016 m) e rifugio Staller Alm / Alpengasthaus\n• In inverno: strada chiusa ai veicoli, aperta come tracciato fondo/escursionistico e slittino\n• Storia: via dei contrabbandieri; nel lago Obersee ritrovata una canoa di 1.000 anni fa\n• Connessione DNS: da qui si raggiunge la rete Defereggental e Osttirol (Obertilliach)",
-        "name_de": "Staller Sattel – Grenze Europas",
-        "name_en": "Stalle Pass / Staller Sattel – European Border",
-        "infoText_de": "• Höhe: 2.052 m ü.d.M.\n• Grenze Italien-Österreich: Südtirol / Osttirol\n• Verbindet Antholzertal mit dem österreichischen Defereggental\n• Grenze zwischen 2 Naturparks: Rieserferner-Ahrn (IT) und Hohe Tauern (AT) — das größte Schutzgebiet Europas\n• Besonderheit: Einbahnstraßenverkehr mit Ampel (15 Minuten pro Richtung) wegen 2,5 m Straßenbreite\n• Jenseits des Passes: Obersee (2.016 m) und Staller Alm / Alpengasthaus\n• Im Winter: Straße für Fahrzeuge gesperrt, offen als Langlauf-/Wanderroute und Rodelbahn\n• Geschichte: Schmugglerweg; im Obersee wurde ein 1.000 Jahre altes Kanu gefunden\n• DNS-Verbindung: Von hier aus erreicht man das Defereggental und das Osttiroler Loipennetz (Obertilliach)",
-        "infoText_en": "• Altitude: 2,052 m above sea level\n• Italy-Austria border: South Tyrol / East Tyrol\n• Connects Antholz Valley with the Austrian Defereggental\n• Border between 2 nature parks: Vedrette di Ries (IT) and Hohe Tauern (AT) — Europe's largest protected area\n• Curiosity: alternating one-way traffic with traffic lights (15 minutes per direction) due to 2.5 m road width\n• Beyond the pass: Lake Obersee (2,016 m) and Staller Alm / Alpengasthaus mountain hut\n• In winter: road closed to vehicles, open as a cross-country skiing/hiking trail and toboggan run\n• History: smugglers' route; a 1,000-year-old canoe was found in Lake Obersee\n• DNS Connection: From here, you can reach the Defereggental and East Tyrol (Obertilliach) trail network"
-      },
-      {
-        "id": "H04-05",
-        "name": "Parco Naturale Vedrette di Ries-Aurina",
-        "trigger_sec": 130,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "infoText": "• Forma un comprensorio unico col Parco Nazionale Alti Tauri (AT): la più estesa area protetta d'Europa\n• 38 montagne oltre i 3.000 m\n• Ricchissimo di ghiacciai, laghi e corsi d'acqua\n• Il Lago di Anterselva è al confine sud-est del parco\n• Il Passo Stalle segna il confine con gli Alti Tauri\n• Biathlon Center certificato GSTC per sostenibilità",
-        "name_it": "Parco Naturale Vedrette di Ries-Aurina",
-        "infoText_it": "• Forma un comprensorio unico col Parco Nazionale Alti Tauri (AT): la più estesa area protetta d'Europa\n• 38 montagne oltre i 3.000 m\n• Ricchissimo di ghiacciai, laghi e corsi d'acqua\n• Il Lago di Anterselva è al confine sud-est del parco\n• Il Passo Stalle segna il confine con gli Alti Tauri\n• Biathlon Center certificato GSTC per sostenibilità",
-        "name_de": "Naturpark Rieserferner-Ahrn",
-        "name_en": "Vedrette di Ries-Aurina Nature Park",
-        "infoText_de": "• Bildet ein einzigartiges Schutzgebiet mit dem Nationalpark Hohe Tauern (AT): das größte Schutzgebiet Europas\n• 38 Berge über 3.000 m\n• Sehr reich an Gletschern, Seen und Wasserläufen\n• Der Antholzer See liegt an der Südostgrenze des Parks\n• Der Staller Sattel markiert die Grenze zu den Hohen Tauern\n• Biathlonzentrum mit GSTC-Zertifizierung für Nachhaltigkeit",
-        "infoText_en": "• Forms a unique protected area with the Hohe Tauern National Park (AT): Europe's largest protected area\n• 38 mountains over 3,000 m\n• Rich in glaciers, lakes, and waterways\n• Lake Anterselva is on the southeast border of the park\n• Stalle Pass marks the border with the Hohe Tauern\n• Biathlon Centre GSTC certified for sustainability"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L04-01",
-        "start_sec": 10,
-        "end_sec": 40,
-        "duration_sec": 30,
-        "label": "Südtirol Arena – Venue Olimpica e Internazionale",
-        "tag": "Venue Olimpica",
-        "highlight_descrizione_visiva": "La telecamera transita attraverso lo splendido catino della Südtirol Arena a 1.600 m di altitudine. Si notano chiaramente le imponenti tribune spettatori, le bandiere internazionali del World Cup IBU e l'infrastruttura d'avanguardia del poligono di tiro.",
-        "perche_tenerlo": "Presenta la venue olimpica di Milano-Cortina 2026, lo stadio di biathlon più alto e blasonato del circuito mondiale, stabilendo l'eccellenza assoluta (Strada B) del tracciato.",
-        "confidenza_1_5": 5,
-        "label_it": "Südtirol Arena – Venue Olimpica e Internazionale",
-        "tag_it": "Venue Olimpica",
-        "highlight_descrizione_visiva_it": "La telecamera transita attraverso lo splendido catino della Südtirol Arena a 1.600 m di altitudine. Si notano chiaramente le imponenti tribune spettatori, le bandiere internazionali del World Cup IBU e l'infrastruttura d'avanguardia del poligono di tiro.",
-        "perche_tenerlo_it": "Presenta la venue olimpica di Milano-Cortina 2026, lo stadio di biathlon più alto e blasonato del circuito mondiale, stabilendo l'eccellenza assoluta (Strada B) del tracciato.",
-        "label_de": "Südtirol Arena – Olympische und Internationale Wettkampfstätte",
-        "label_en": "Südtirol Arena – Olympic and International Venue",
-        "tag_de": "Olympische Wettkampfstätte",
-        "tag_en": "Olympic Venue",
-        "highlight_descrizione_visiva_de": "Die Kamera fährt durch das prächtige Stadion der Südtirol Arena auf 1.600 m Höhe. Deutlich sichtbar sind die imposanten Zuschauertribünen, die internationalen IBU Weltcup-Flaggen und die hochmoderne Infrastruktur des Schießstandes.",
-        "highlight_descrizione_visiva_en": "The camera passes through the magnificent stadium bowl of the Südtirol Arena at 1,600 m altitude. Clearly visible are the impressive spectator stands, the international IBU World Cup flags, and the advanced infrastructure of the shooting range.",
-        "perche_tenerlo_de": "Zeigt die olympische Wettkampfstätte von Milano-Cortina 2026, das höchstgelegene und renommierteste Biathlonstadion der Welt, und etabliert damit die absolute Exzellenz (Strada B) der Strecke.",
-        "perche_tenerlo_en": "Presents the Milano-Cortina 2026 Olympic venue, the highest and most prestigious biathlon stadium in the world, thus establishing the absolute excellence (Route B) of the track."
-      },
-      {
-        "segment_id": "L04-02",
-        "start_sec": 45,
-        "end_sec": 75,
-        "duration_sec": 30,
-        "label": "Loipe Olimpica – Eccellenza Tecnica di Preparazione",
-        "tag": "Infrastruttura Sportiva",
-        "highlight_descrizione_visiva": "Dettaglio ravvicinato della loipe olimpica di Anterselva, eccezionalmente ampia, con curve tecniche perfettamente modellate e un manto nevoso compatto e uniforme battuto ad arte per soddisfare gli atleti dell'élite mondiale.",
-        "perche_tenerlo": "Mostra lo standard qualitativo d'eccellenza dello sci di fondo agonistico ad Anterselva, celebrando la qualità ingegneristica e lo spessore minimo richiesto per le competizioni d'élite.",
-        "confidenza_1_5": 5,
-        "label_it": "Loipe Olimpica – Eccellenza Tecnica di Preparazione",
-        "tag_it": "Infrastruttura Sportiva",
-        "highlight_descrizione_visiva_it": "Dettaglio ravvicinato della loipe olimpica di Anterselva, eccezionalmente ampia, con curve tecniche perfettamente modellate e un manto nevoso compatto e uniforme battuto ad arte per soddisfare gli atleti dell'élite mondiale.",
-        "perche_tenerlo_it": "Mostra lo standard qualitativo d'eccellenza dello sci di fondo agonistico ad Anterselva, celebrando la qualità ingegneristica e lo spessore minimo richiesto per le competizioni d'élite.",
-        "label_de": "Olympische Loipe – Technische Exzellenz der Präparierung",
-        "label_en": "Olympic Trail – Technical Excellence in Preparation",
-        "tag_de": "Sportinfrastruktur",
-        "tag_en": "Sports Infrastructure",
-        "highlight_descrizione_visiva_de": "Nahaufnahme der olympischen Loipe von Antholz, außergewöhnlich breit, mit perfekt modellierten technischen Kurven und einer kompakten, gleichmäßigen Schneedecke, die kunstvoll für die Athleten der Weltelite präpariert wurde.",
-        "highlight_descrizione_visiva_en": "Close-up detail of the exceptionally wide Olympic trail in Anterselva, with perfectly shaped technical curves and a compact, uniform snow cover expertly groomed to satisfy elite world athletes.",
-        "perche_tenerlo_de": "Zeigt den exzellenten Qualitätsstandard des Langlaufsports in Antholz und würdigt die Ingenieurskunst sowie die Mindestschneehöhe, die für Elite-Wettkämpfe erforderlich ist.",
-        "perche_tenerlo_en": "Showcases the excellent quality standard of competitive cross-country skiing in Anterselva, celebrating the engineering quality and minimum snow depth required for elite competitions."
-      },
-      {
-        "segment_id": "L04-03",
-        "start_sec": 80,
-        "end_sec": 110,
-        "duration_sec": 30,
-        "label": "Il Fascino Silente del Lago di Anterselva",
-        "tag": "Natura Contemplativa",
-        "highlight_descrizione_visiva": "La telecamera POV scivola lungo la loipe adiacente alla superficie immacolata e ghiacciata del Lago di Anterselva (Antholzer See). L'atmosfera è quieta e solenne, incorniciata da una foresta innevata e dalle ripide vette del massiccio circostante.",
-        "perche_tenerlo": "Rappresenta il momento di pura immersione e contemplazione della natura alpina d'alta quota, valorizzando il terzo lago naturale più grande dell'Alto Adige.",
-        "confidenza_1_5": 5,
-        "label_it": "Il Fascino Silente del Lago di Anterselva",
-        "tag_it": "Natura Contemplativa",
-        "highlight_descrizione_visiva_it": "La telecamera POV scivola lungo la loipe adiacente alla superficie immacolata e ghiacciata del Lago di Anterselva (Antholzer See). L'atmosfera è quieta e solenne, incorniciata da una foresta innevata e dalle ripide vette del massiccio circostante.",
-        "perche_tenerlo_it": "Rappresenta il momento di pura immersione e contemplazione della natura alpina d'alta quota, valorizzando il terzo lago naturale più grande dell'Alto Adige.",
-        "label_de": "Der stille Reiz des Antholzer Sees",
-        "label_en": "The Silent Charm of Lake Anterselva",
-        "tag_de": "Kontemplative Natur",
-        "tag_en": "Contemplative Nature",
-        "highlight_descrizione_visiva_de": "Die POV-Kamera gleitet entlang der Loipe, die an die makellose und zugefrorene Oberfläche des Antholzer Sees grenzt. Die Atmosphäre ist ruhig und feierlich, umrahmt von einem verschneiten Wald und den steilen Gipfeln des umliegenden Massivs.",
-        "highlight_descrizione_visiva_en": "The POV camera glides along the trail adjacent to the immaculate and frozen surface of Lake Anterselva (Antholzer See). The atmosphere is quiet and solemn, framed by a snow-covered forest and the steep peaks of the surrounding massif.",
-        "perche_tenerlo_de": "Stellt den Moment des reinen Eintauchens und der Kontemplation der hochalpinen Natur dar und hebt den drittgrößten Natursee Südtirols hervor.",
-        "perche_tenerlo_en": "Represents a moment of pure immersion and contemplation of high-alpine nature, highlighting South Tyrol's third-largest natural lake."
-      },
-      {
-        "segment_id": "L04-04",
-        "start_sec": 115,
-        "end_sec": 145,
-        "duration_sec": 30,
-        "label": "Wilderness nel Parco Naturale Vedrette di Ries-Aurina",
-        "tag": "Ambiente Protetto",
-        "highlight_descrizione_visiva": "Il tracciato attraversa boschi incontaminati e fitte abetaie cariche di neve fresca, delimitati da cartelli espositivi in legno che contrassegnano la riserva e la salvaguardia ecologica del Parco Naturale Vedrette di Ries-Aurina.",
-        "perche_tenerlo": "Evidenzia il valore naturalistico e l'impeccabile integrazione ambientale della pista in un territorio protetto e certificato GSTC per la sostenibilità turistica.",
-        "confidenza_1_5": 5,
-        "label_it": "Wilderness nel Parco Naturale Vedrette di Ries-Aurina",
-        "tag_it": "Ambiente Protetto",
-        "highlight_descrizione_visiva_it": "Il tracciato attraversa boschi incontaminati e fitte abetaie cariche di neve fresca, delimitati da cartelli espositivi in legno che contrassegnano la riserva e la salvaguardia ecologica del Parco Naturale Vedrette di Ries-Aurina.",
-        "perche_tenerlo_it": "Evidenzia il valore naturalistico e l'impeccabile integrazione ambientale della pista in un territorio protetto e certificato GSTC per la sostenibilità turistica.",
-        "label_de": "Wildnis im Naturpark Rieserferner-Ahrn",
-        "label_en": "Wilderness in the Vedrette di Ries-Aurina Nature Park",
-        "tag_de": "Schutzgebiet",
-        "tag_en": "Protected Area",
-        "highlight_descrizione_visiva_de": "Die Loipe führt durch unberührte Wälder und dichte, schneebedeckte Fichtenhaine, begrenzt von hölzernen Informationstafeln, die das Schutzgebiet und den ökologischen Schutz des Naturparks Rieserferner-Ahrn kennzeichnen.",
-        "highlight_descrizione_visiva_en": "The trail passes through pristine forests and dense, snow-laden spruce groves, marked by wooden display boards indicating the reserve and ecological protection of the Vedrette di Ries-Aurina Nature Park.",
-        "perche_tenerlo_de": "Hebt den Naturwert und die tadellose Umweltintegration der Loipe in einem geschützten und GSTC-zertifizierten Gebiet für touristische Nachhaltigkeit hervor.",
-        "perche_tenerlo_en": "Highlights the natural value and impeccable environmental integration of the trail within a protected and GSTC-certified area for tourism sustainability."
-      },
-      {
-        "segment_id": "L04-05",
-        "start_sec": 150,
-        "end_sec": 180,
-        "duration_sec": 30,
-        "label": "Raccordo Passo Stalle – Collegamento Transfrontaliero",
-        "tag": "Rete Transfrontaliera",
-        "highlight_descrizione_visiva": "La pista inizia la suggestiva ascesa lungo il tracciato della strada estiva per Passo Stalle (Staller Sattel). Lo spazio visivo si dilata rivelando in lontananza il confine alpino italo-austriaco e la fitta rete escursionistica di collegamento.",
-        "perche_tenerlo": "Documenta la formidabile vocazione transfrontaliera del comprensorio, ponendo Passo Stalle como ponte sciistico e geografico diretto verso l'Austria e il Parco degli Alti Tauri.",
-        "confidenza_1_5": 5,
-        "label_it": "Raccordo Passo Stalle – Collegamento Transfrontaliero",
-        "tag_it": "Rete Transfrontaliera",
-        "highlight_descrizione_visiva_it": "La pista inizia la suggestiva ascesa lungo il tracciato della strada estiva per Passo Stalle (Staller Sattel). Lo spazio visivo si dilata rivelando in lontananza il confine alpino italo-austriaco e la fitta rete escursionistica di collegamento.",
-        "perche_tenerlo_it": "Documenta la formidabile vocazione transfrontaliera del comprensorio, ponendo Passo Stalle como ponte sciistico e geografico diretto verso l'Austria e il Parco degli Alti Tauri.",
-        "label_de": "Verbindung Staller Sattel – Grenzüberschreitende Anbindung",
-        "label_en": "Stalle Pass Connection – Cross-Border Link",
-        "tag_de": "Grenzüberschreitendes Netzwerk",
-        "tag_en": "Cross-Border Network",
-        "highlight_descrizione_visiva_de": "Die Loipe beginnt den beeindruckenden Aufstieg entlang der Sommerstraße zum Staller Sattel. Der Blick weitet sich und offenbart in der Ferne die italienisch-österreichische Alpengrenze und das dichte Wanderwegenetz.",
-        "highlight_descrizione_visiva_en": "The trail begins its evocative ascent along the summer road track to Stalle Pass (Staller Sattel). The visual space expands, revealing in the distance the Italo-Austrian alpine border and the dense network of connecting hiking trails.",
-        "perche_tenerlo_de": "Dokumentiert die formidable grenzüberschreitende Ausrichtung des Gebiets und positioniert den Staller Sattel als direkte ski- und geografische Brücke nach Österreich und zum Nationalpark Hohe Tauern.",
-        "perche_tenerlo_en": "Documents the formidable cross-border vocation of the region, positioning Stalle Pass as a direct skiing and geographical bridge towards Austria and the Hohe Tauern National Park."
-      },
-      {
-        "segment_id": "L04-06",
-        "start_sec": 185,
-        "end_sec": 215,
-        "duration_sec": 30,
-        "label": "Momento Immersivo Apice all'Ombra delle Vette",
-        "tag": "Momento Immersivo",
-        "highlight_descrizione_visiva": "Inquadratura mozzafiato ad alta quota dove la pista si apre sull'infinito dell'orizzonte alpino transfrontaliero baciato dal sole invernale. Il silenzio della montagna e lo splendore dei ghiacciai creano un quadro di incomparabile bellezza.",
-        "perche_tenerlo": "Unisce mirabilmente l'eccellenza della venue sportiva con la solennità della natura incontaminata e l'unione dei confini europei, siglando il culmine espressivo del video.",
-        "confidenza_1_5": 5,
-        "label_it": "Momento Immersivo Apice all'Ombra delle Vette",
-        "tag_it": "Momento Immersivo",
-        "highlight_descrizione_visiva_it": "Inquadratura mozzafiato ad alta quota dove la pista si apre sull'infinito dell'orizzonte alpino transfrontaliero baciato dal sole invernale. Il silenzio della montagna e lo splendore dei ghiacciai creano un quadro di incomparabile bellezza.",
-        "perche_tenerlo_it": "Unisce mirabilmente l'eccellenza della venue sportiva con la solennità della natura incontaminata e l'unione dei confini europei, siglando il culmine espressivo del video.",
-        "label_de": "Höhepunkt des immersiven Moments im Schatten der Gipfel",
-        "label_en": "Pinnacle Immersive Moment in the Shadow of the Peaks",
-        "tag_de": "Immersiver Moment",
-        "tag_en": "Immersive Moment",
-        "highlight_descrizione_visiva_de": "Atemberaubende Hochgebirgsaufnahme, wo sich die Loipe in die Unendlichkeit des grenzüberschreitenden, von der Wintersonne geküssten Alpenhorizonts öffnet. Die Stille der Berge und der Glanz der Gletscher schaffen ein Bild von unvergleichlicher Schönheit.",
-        "highlight_descrizione_visiva_en": "Breathtaking high-altitude shot where the trail opens up to the endless cross-border alpine horizon kissed by the winter sun. The silence of the mountains and the splendor of the glaciers create a picture of incomparable beauty.",
-        "perche_tenerlo_de": "Vereint auf wunderbare Weise die Exzellenz der Sportstätte mit der Erhabenheit der unberührten Natur und der Verbindung der europäischen Grenzen, und markiert den expressiven Höhepunkt des Videos.",
-        "perche_tenerlo_en": "Admirably combines the excellence of the sports venue with the solemnity of untouched nature and the convergence of European borders, marking the expressive climax of the video."
-      }
-    ],
-    "name_it": "Antholzertal / Anterselva – Biathlonzentrum & Antholzer See",
-    "name_de": "Antholzertal / Anterselva – Biathlonzentrum & Antholzer See",
-    "name_en": "Antholz Valley / Anterselva – Biathlon Centre & Lake Anterselva",
-    "description_it": "STRADA B — Un percorso volto all'eccellenza sportiva, alla wilderness alpina e alle connessioni transfrontaliere. Il tracciato d'alta quota unisce l'iconica Südtirol Arena, venue olimpica dei Giochi Milano-Cortina 2026, con il maestoso scenario del Lago di Anterselva protetto dalle Vedrette di Ries e l'accesso al Passo Stalle confinante con l'Austria.",
-    "description_de": "STRADA B — Ein Loipennetz, das sich der sportlichen Exzellenz, der alpinen Wildnis und grenzüberschreitenden Verbindungen widmet. Die Höhenloipe verbindet die ikonische Südtirol Arena, olympische Wettkampfstätte der Spiele Milano-Cortina 2026, mit der majestätischen Kulisse des Antholzer Sees, geschützt von der Rieserferner-Gruppe, und dem Zugang zum Staller Sattel an der Grenze zu Österreich.",
-    "description_en": "ROUTE B — A trail dedicated to sporting excellence, alpine wilderness, and cross-border connections. This high-altitude track links the iconic Südtirol Arena, Olympic venue for the Milano-Cortina 2026 Games, with the majestic scenery of Lake Anterselva, protected by the Vedrette di Ries, and access to Stalle Pass, bordering Austria.",
-    "subName_de": "Südtirol Arena → Antholzer See → Staller Sattel",
-    "subName_en": "Südtirol Arena → Lake Anterselva → Stalle Pass",
-    "pisteText_de": "Loipen der Südtirol Arena, Antholzer See Rundkurs und Verbindung zum Staller Sattel",
-    "pisteText_en": "Südtirol Arena trails, Lake Anterselva loop, and connection to Stalle Pass",
-    "openingGuarantee_de": "Die Südtirol Arena garantiert 20 km olympische Loipen mit technischem Schnee den ganzen Winter über. Dieselbe Wettkampfstätte wie bei den Olympischen Spielen Milano-Cortina 2026. Eröffnung ab 8. Dezember, IBU Weltcup-Standard.",
-    "openingGuarantee_en": "The Südtirol Arena guarantees 20 km of Olympic trails with artificial snow throughout the winter. This is the same venue for the Milano-Cortina 2026 Olympic Games. Opening from December 8th, IBU World Cup standard.",
-    "scenicDetails_de": "Von der olympischen Südtirol Arena (1.600 m) zum zugefrorenen Antholzer See im Naturpark Rieserferner-Ahrn, bis zum Staller Sattel (2.052 m) — das Tor nach Osttirol und zum Nationalpark Hohe Tauern. Das größte Schutzgebiet Europas.",
-    "scenicDetails_en": "From the Olympic Südtirol Arena (1,600 m) to the frozen Lake Anterselva in the Vedrette di Ries-Aurina Nature Park, up to Stalle Pass (2,052 m) — the gateway to Austrian Tyrol and the Hohe Tauern National Park. Europe's largest protected area.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/antholz-see-biathlon.gpx"
-    ]
-  },
-  {
-    "id": "antholz-oberrasen",
-    "prefix": "L03",
-    "name": "Antholzertal / Anterselva – Oberrasen",
-    "subName": "Valle di Anterselva – Loipe Oberrasen",
-    "videoId": "B3IGocO8as",
-    "durationText": "07:43 (463s)",
-    "videoTitle": "DolomitiNordicSki Anterselva Antholzertal Oberrasen oder Antholz Niedertal Sonnenloipe",
-    "description": "STRADA A — Mappatura della pista di fondovalle Loipe Oberrasen a servizio della comunità e dei turisti. Un'analisi trasparente e basata su dati scientifici reali circa l'impatto climatico, i costi e l'efficacia delle soluzioni tecnologiche di Dolomiti NordicSki.",
-    "pisteText": "Loipe Oberrasen - Fondovalle Valle di Anterselva",
-    "openingGuarantee": "Anterselva garantisce la loipe grazie alla neve tecnica anche negli inverni più difficili. WS 2024/25: 56% neve artificiale, standard World Cup Biathlon mantenuti per l'intera stagione.",
-    "scenicDetails": "Fondovalle dell'Antholzertal/Valle di Anterselva, porta d'accesso alla Südtirol Arena — impianto biathlon tra i più importanti al mondo. Paesaggio alpino autentico con storia millenaria: Ante Silvam, 'davanti alla foresta'.",
-    "workNotes": "STRADA A — comunicazione trasparente clima. Dati reali DNS: 45,84% apertura WS24/25, 56% kunstschnee. Costo/km Anterselva: 13.330€ (più alto DNS per standard WC). Studio Aigner 2026: 930-1020L acqua / 5-6kWh energia per skier-day. CO₂ descrizione << CO₂ trasporto ospiti. Hotspot H03-01 deve contenere questi dati nella UI finale.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H03-01",
-        "name": "Neve artificiale DNS – Come funziona",
-        "trigger_sec": 115,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "infoText": "WS 2024/25 — solo 45,84% delle loipe aperte, 56% neve artificiale. Costo produzione Anterselva: ~13.330€/km (standard World Cup). Acqua: ~930-1.020 L per skier-day. Energia: 5-6 kWh per skier-day. CO₂ produzione: 120-1.230g per skier-day vs 50-75% emissioni totali dalla sola andata-ritorno casa-piste. Fonte: Aigner, Mayer, Steiger 2026 + DNS Statusbericht 2024/25.",
-        "name_it": "Neve artificiale DNS – Come funziona",
-        "infoText_it": "WS 2024/25 — solo 45,84% delle loipe aperte, 56% neve artificiale. Costo produzione Anterselva: ~13.330€/km (standard World Cup). Acqua: ~930-1.020 L per skier-day. Energia: 5-6 kWh per skier-day. CO₂ produzione: 120-1.230g per skier-day vs 50-75% emissioni totali dalla sola andata-ritorno casa-piste. Fonte: Aigner, Mayer, Steiger 2026 + DNS Statusbericht 2024/25.",
-        "name_de": "Kunstschnee DNS – Wie es funktioniert",
-        "name_en": "Artificial Snow DNS – How it Works",
-        "infoText_de": "WS 2024/25 — nur 45,84% der Loipen geöffnet, 56% Kunstschnee. Produktionskosten Antholz: ~13.330€/km (Weltcup-Standard). Wasser: ~930-1.020 L pro Skifahrer-Tag. Energie: 5-6 kWh pro Skifahrer-Tag. CO₂-Produktion: 120-1.230g pro Skifahrer-Tag gegenüber 50-75% der Gesamtemissionen allein durch die Hin- und Rückfahrt von Zuhause zur Loipe. Quelle: Aigner, Mayer, Steiger 2026 + DNS Statusbericht 2024/25.",
-        "infoText_en": "WS 2024/25 — only 45.84% of the trails open, 56% artificial snow. Production cost Anterselva: ~13,330€/km (World Cup standard). Water: ~930-1,020 L per skier-day. Energy: 5-6 kWh per skier-day. CO₂ production: 120-1,230g per skier-day vs 50-75% of total emissions from home-to-trail round trip alone. Source: Aigner, Mayer, Steiger 2026 + DNS Status Report 2024/25."
-      },
-      {
-        "id": "H03-02",
-        "name": "Anterselva / Ante Silvam – storia della valle",
-        "trigger_sec": 195,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "name_it": "Anterselva / Ante Silvam – storia della valle",
-        "name_de": "Anterselva / Ante Silvam – Geschichte des Tals",
-        "name_en": "Anterselva / Ante Silvam – History of the Valley"
-      },
-      {
-        "id": "H03-03",
-        "name": "Verso il Biathlonzentrum Südtirol Arena",
-        "trigger_sec": 325,
-        "panoee_url": "https://tour.panoee.net/69ef3576ba256043224ff72a",
-        "name_it": "Verso il Biathlonzentrum Südtirol Arena",
-        "name_de": "Richtung Biathlonzentrum Südtirol Arena",
-        "name_en": "Towards the Biathlonzentrum Südtirol Arena"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L03-01",
-        "start_sec": 45,
-        "end_sec": 75,
-        "duration_sec": 30,
-        "label": "Realtà Climatica e Margini della Valle",
-        "tag": "Cambiamento Climatico",
-        "highlight_descrizione_visiva": "Inquadratura ravvicinata del piano pista dove la coltre nevosa appare sottile e delimitata, con lembi di terra, erba secca e arbusti che emergono vistosamente ai bordi del tracciato, testimoniando un inverno mite a fondovalle.",
-        "perche_tenerlo": "Implementa la strategia di comunicazione trasparente (Strada A) voluta dal progetto Interreg, affrontando apertamente la sfida del riscaldamento globale a bassa quota.",
-        "confidenza_1_5": 5,
-        "label_it": "Realtà Climatica e Margini della Valle",
-        "tag_it": "Cambiamento Climatico",
-        "highlight_descrizione_visiva_it": "Inquadratura ravvicinata del piano pista dove la coltre nevosa appare sottile e delimitata, con lembi di terra, erba secca e arbusti che emergono vistosamente ai bordi del tracciato, testimoniando un inverno mite a fondovalle.",
-        "perche_tenerlo_it": "Implementa la strategia di comunicazione trasparente (Strada A) voluta dal progetto Interreg, affrontando apertamente la sfida del riscaldamento globale a bassa quota.",
-        "label_de": "Klimarealität und Talränder",
-        "label_en": "Climatic Reality and Valley Edges",
-        "tag_de": "Klimawandel",
-        "tag_en": "Climate Change",
-        "highlight_descrizione_visiva_de": "Nahaufnahme des Loipenprofils, wo die Schneedecke dünn und begrenzt erscheint, mit deutlich sichtbaren Erdflecken, trockenem Gras und Sträuchern an den Rändern der Loipe, die auf einen milden Winter im Talboden hinweisen.",
-        "highlight_descrizione_visiva_en": "Close-up shot of the trail surface where the snow cover appears thin and confined, with patches of earth, dry grass, and shrubs conspicuously emerging at the edges of the track, indicating a mild winter on the valley floor.",
-        "perche_tenerlo_de": "Implementiert die vom Interreg-Projekt gewünschte transparente Kommunikationsstrategie (Strada A) und thematisiert offen die Herausforderung der globalen Erwärmung in tieferen Lagen.",
-        "perche_tenerlo_en": "Implements the transparent communication strategy (Strada A) desired by the Interreg project, openly addressing the challenge of global warming at lower altitudes."
-      },
-      {
-        "segment_id": "L03-02",
-        "start_sec": 105,
-        "end_sec": 135,
-        "duration_sec": 30,
-        "label": "Risposta Tecnica e Innevamento Programmato",
-        "tag": "Tecnologia e Adattamento",
-        "highlight_descrizione_visiva": "La pista si snoda rettilinea e spiccatamente bianca, preparata ad arte tramite generatori di neve e cannoni dislocati lungo il percorso. L'innevamento programmato contrasta nettamente con i prati circostanti privi di neve naturale.",
-        "perche_tenerlo": "Dimostra l'impegno ingegneristico e l'alto livello tecnologico di Dolomiti NordicSki nel garantire la continuità sciabile con standard qualitativi d'eccellenza anche in condizioni termiche sfavorevoli.",
-        "confidenza_1_5": 5,
-        "label_it": "Risposta Tecnica e Innevamento Programmato",
-        "tag_it": "Tecnologia e Adattamento",
-        "highlight_descrizione_visiva_it": "La pista si snoda rettilinea e spiccatamente bianca, preparata ad arte tramite generatori di neve e cannoni dislocati lungo il percorso. L'innevamento programmato contrasta nettamente con i prati circostanti privi di neve naturale.",
-        "perche_tenerlo_it": "Dimostra l'impegno ingegneristico e l'alto livello tecnologico di Dolomiti NordicSki nel garantire la continuità sciabile con standard qualitativi d'eccellenza anche in condizioni termiche sfavorevoli.",
-        "label_de": "Technische Antwort und Beschneiung",
-        "label_en": "Technical Response and Planned Snowmaking",
-        "tag_de": "Technologie und Anpassung",
-        "tag_en": "Technology and Adaptation",
-        "highlight_descrizione_visiva_de": "Die Loipe verläuft geradlinig und auffallend weiß, kunstvoll präpariert durch Schneekanonen und -erzeuger entlang der Strecke. Die technische Beschneiung steht in deutlichem Kontrast zu den umliegenden, schneefreien Wiesen.",
-        "highlight_descrizione_visiva_en": "The trail winds straight and strikingly white, artfully prepared using snow generators and cannons positioned along the route. The planned snowmaking sharply contrasts with the surrounding meadows devoid of natural snow.",
-        "perche_tenerlo_de": "Demonstriert das technische Engagement und das hohe technologische Niveau von Dolomiti NordicSki, um die Skibarkeit mit exzellenten Qualitätsstandards auch unter ungünstigen thermischen Bedingungen zu gewährleisten.",
-        "perche_tenerlo_en": "Demonstrates the engineering commitment and high technological level of Dolomiti NordicSki in ensuring skiability with excellent quality standards even under unfavorable thermal conditions."
-      },
-      {
-        "segment_id": "L03-03",
-        "start_sec": 185,
-        "end_sec": 215,
-        "duration_sec": 30,
-        "label": "Ante Silvam - Origini Millenarie della Valle",
-        "tag": "Storia e Territorio",
-        "highlight_descrizione_visiva": "Sguardo panoramico che attraversa la fitta abetaia storica e lambisce masi centenari e piccoli insediamenti rurali in legno che sorgono ai margini della foresta, richiamando l'antico toponimo medievale 'Ante Silvam'.",
-        "perche_tenerlo": "Sottolinea la ricchezza storica e la profonda identità culturale dell'Antholzertal, arricchendo il tracciato di sci di fondo con una suggestiva dimensione storico-antropologica.",
-        "confidenza_1_5": 5,
-        "label_it": "Ante Silvam - Origini Millenarie della Valle",
-        "tag_it": "Storia e Territorio",
-        "highlight_descrizione_visiva_it": "Sguardo panoramico che attraversa la fitta abetaia storica e lambisce masi centenari e piccoli insediamenti rurali in legno che sorgono ai margini della foresta, richiamando l'antico toponimo medievale 'Ante Silvam'.",
-        "perche_tenerlo_it": "Sottolinea la ricchezza storica e la profonda identità culturale dell'Antholzertal, arricchendo il tracciato di sci di fondo con una suggestiva dimensione storico-antropologica.",
-        "label_de": "Ante Silvam - Jahrtausendalte Ursprünge des Tals",
-        "label_en": "Ante Silvam - Millennial Origins of the Valley",
-        "tag_de": "Geschichte und Region",
-        "tag_en": "History and Territory",
-        "highlight_descrizione_visiva_de": "Panoramischer Blick, der den dichten historischen Fichtenwald durchquert und an jahrhundertealten Bauernhöfen sowie kleinen ländlichen Holzsiedlungen am Waldrand vorbeiführt, die an den alten mittelalterlichen Ortsnamen 'Ante Silvam' erinnern.",
-        "highlight_descrizione_visiva_en": "Panoramic view that spans the dense historic spruce forest and touches upon centuries-old farmhouses and small wooden rural settlements emerging at the forest's edge, recalling the ancient medieval place name 'Ante Silvam'.",
-        "perche_tenerlo_de": "Unterstreicht den historischen Reichtum und die tiefe kulturelle Identität des Antholzertals und bereichert die Langlaufloipe mit einer eindrucksvollen historisch-anthropologischen Dimension.",
-        "perche_tenerlo_en": "Highlights the historical richness and deep cultural identity of the Antholz Valley, enriching the cross-country ski trail with a captivating historical-anthropological dimension."
-      },
-      {
-        "segment_id": "L03-04",
-        "start_sec": 235,
-        "end_sec": 265,
-        "duration_sec": 30,
-        "label": "La Loipe Quotidiana e Comunità Residente",
-        "tag": "Comunità locale",
-        "highlight_descrizione_visiva": "Sullo sfondo si scorgono residenti della valle, famiglie e bambini che praticano sci di fondo a ritmo rilassato. La pista si integra armonicamente nel paesaggio vissuto della vallata, a servizio del benessere quotidiano della popolazione locale.",
-        "perche_tenerlo": "Rappresenta la loipe come un bene comune di aggregazione sociale e di salute pubblica per la comunità residente, superando la sola dimension turistica.",
-        "confidenza_1_5": 5,
-        "label_it": "La Loipe Quotidiana e Comunità Residente",
-        "tag_it": "Comunità locale",
-        "highlight_descrizione_visiva_it": "Sullo sfondo si scorgono residenti della valle, famiglie e bambini che praticano sci di fondo a ritmo rilassato. La pista si integra armonicamente nel paesaggio vissuto della vallata, a servizio del benessere quotidiano della popolazione locale.",
-        "perche_tenerlo_it": "Rappresenta la loipe come un bene comune di aggregazione sociale e di salute pubblica per la comunità residente, superando la sola dimension turistica.",
-        "label_de": "Die tägliche Loipe und die ansässige Gemeinschaft",
-        "label_en": "The Daily Trail and Resident Community",
-        "tag_de": "Lokale Gemeinschaft",
-        "tag_en": "Local Community",
-        "highlight_descrizione_visiva_de": "Im Hintergrund sind Talbewohner, Familien und Kinder zu sehen, die entspannt Langlauf betreiben. Die Loipe fügt sich harmonisch in die belebte Landschaft des Tals ein und dient dem täglichen Wohlbefinden der lokalen Bevölkerung.",
-        "highlight_descrizione_visiva_en": "In the background, valley residents, families, and children are seen cross-country skiing at a relaxed pace. The trail harmoniously integrates into the lived landscape of the valley, serving the daily well-being of the local population.",
-        "perche_tenerlo_de": "Stellt die Loipe als ein Gemeingut der sozialen Zusammenkunft und der öffentlichen Gesundheit für die ansässige Gemeinschaft dar, das über die rein touristische Dimension hinausgeht.",
-        "perche_tenerlo_en": "Presents the trail as a public good for social gathering and public health for the resident community, extending beyond mere tourism."
-      },
-      {
-        "segment_id": "L03-05",
-        "start_sec": 315,
-        "end_sec": 345,
-        "duration_sec": 30,
-        "label": "La Porta d'Accesso al Biathlon Mondiale",
-        "tag": "Porta della Südtirol Arena",
-        "highlight_descrizione_visiva": "La telecamera inquadra i cartelli indicatori stradali e la segnaletica sportiva ufficiale che indica la direzione per la Südtirol Arena e il centro biathlon, mentre il tracciato si raccorda con l'infrastruttura di collegamento verso lo stadio di fama mondiale.",
-        "perche_tenerlo": "Evidenzia il legame strategico tra la pista ricreativa di fondovalle di Oberrasen e il tempio mondiale del biathlon di Anterselva, accrescendo il fascino sportivo della località.",
-        "confidenza_1_5": 5,
-        "label_it": "La Porta d'Accesso al Biathlon Mondiale",
-        "tag_it": "Porta della Südtirol Arena",
-        "highlight_descrizione_visiva_it": "La telecamera inquadra i cartelli indicatori stradali e la segnaletica sportiva ufficiale che indica la direzione per la Südtirol Arena e il centro biathlon, mentre il tracciato si raccorda con l'infrastruttura di collegamento verso lo stadio di fama mondiale.",
-        "perche_tenerlo_it": "Evidenzia il legame strategico tra la pista ricreativa di fondovalle di Oberrasen e il tempio mondiale del biathlon di Anterselva, accrescendo il fascino sportivo della località.",
-        "label_de": "Das Tor zum Biathlon-Weltgeschehen",
-        "label_en": "The Gateway to World Biathlon",
-        "tag_de": "Tor zur Südtirol Arena",
-        "tag_en": "Gateway to the Südtirol Arena",
-        "highlight_descrizione_visiva_de": "Die Kamera erfasst die Straßenwegweiser und die offizielle Sportbeschilderung, die die Richtung zur Südtirol Arena und zum Biathlonzentrum anzeigen, während sich die Loipe mit der Verbindungsinfrastruktur zum weltberühmten Stadion verbindet.",
-        "highlight_descrizione_visiva_en": "The camera frames the road signs and official sports signage indicating the direction to the Südtirol Arena and the biathlon center, while the trail connects with the linking infrastructure towards the world-renowned stadium.",
-        "perche_tenerlo_de": "Hebt die strategische Verbindung zwischen der Freizeitsportloipe im Talboden von Oberrasen und dem weltweiten Biathlon-Tempel von Antholz hervor, wodurch die sportliche Anziehungskraft des Ortes gesteigert wird.",
-        "perche_tenerlo_en": "Highlights the strategic link between the recreational valley trail of Oberrasen and the global biathlon mecca of Anterselva, enhancing the sporting appeal of the location."
-      },
-      {
-        "segment_id": "L03-06",
-        "start_sec": 395,
-        "end_sec": 425,
-        "duration_sec": 30,
-        "label": "Silenzio e Ampiezza dell'Antholzertal",
-        "tag": "Momento Immersivo",
-        "highlight_descrizione_visiva": "Il sole al tramonto illumina le maestose cime innevate che coronano la testata della Valle di Anterselva. La pista scorre sinuosa e pulita sotto una luce radente e suggestiva, trasmettendo un profondo senso di pace e totale immersione alpina.",
-        "perche_tenerlo": "Costituisce il momento di massima suggestione lirica ed estetica del video, perfetto come richiamo emozionale per lo spettatore e come frame manifesto della valle.",
-        "confidenza_1_5": 5,
-        "label_it": "Silenzio e Ampiezza dell'Antholzertal",
-        "tag_it": "Momento Immersivo",
-        "highlight_descrizione_visiva_it": "Il sole al tramonto illumina le maestose cime innevate che coronano la testata della Valle di Anterselva. La pista scorre sinuosa e pulita sotto una luce radente e suggestiva, trasmettendo un profondo senso di pace e totale immersione alpina.",
-        "perche_tenerlo_it": "Costituisce il momento di massima suggestione lirica ed estetica del video, perfetto come richiamo emozionale per lo spettatore e come frame manifesto della valle.",
-        "label_de": "Stille und Weite des Antholzertals",
-        "label_en": "Silence and Expanse of the Antholz Valley",
-        "tag_de": "Immersiver Moment",
-        "tag_en": "Immersive Moment",
-        "highlight_descrizione_visiva_de": "Die untergehende Sonne beleuchtet die majestätischen, schneebedeckten Gipfel, die den Talschluss des Antholzertals krönen. Die Loipe schlängelt sich geschmeidig und makellos unter einem streifenden, stimmungsvollen Licht dahin und vermittelt ein tiefes Gefühl von Frieden und vollständigem Eintauchen in die Alpenwelt.",
-        "highlight_descrizione_visiva_en": "The setting sun illuminates the majestic, snow-capped peaks crowning the head of the Anterselva Valley. The trail flows winding and clean under a soft, evocative light, conveying a profound sense of peace and total alpine immersion.",
-        "perche_tenerlo_de": "Bildet den Höhepunkt der lyrischen und ästhetischen Anziehungskraft des Videos, perfekt als emotionaler Anreiz für den Zuschauer und als repräsentatives Bild des Tals.",
-        "perche_tenerlo_en": "Constitutes the moment of maximum lyrical and aesthetic suggestion of the video, perfect as an emotional draw for the viewer and as a key visual of the valley."
-      }
-    ],
-    "name_it": "Antholzertal / Anterselva – Oberrasen",
-    "name_de": "Antholzertal / Anterselva – Oberrasen",
-    "name_en": "Antholzertal / Anterselva – Oberrasen",
-    "description_it": "STRADA A — Mappatura della pista di fondovalle Loipe Oberrasen a servizio della comunità e dei turisti. Un'analisi trasparente e basata su dati scientifici reali circa l'impatto climatico, i costi e l'efficacia delle soluzioni tecnologiche di Dolomiti NordicSki.",
-    "description_de": "STRADA A — Kartierung der Tal-Loipe Oberrasen zum Nutzen der Bevölkerung und der Touristen. Eine transparente Analyse, basierend auf realen wissenschaftlichen Daten über die Klimaauswirkungen, Kosten und Wirksamkeit der technologischen Lösungen von Dolomiti NordicSki.",
-    "description_en": "STRADA A — Mapping of the Oberrasen valley cross-country ski trail, serving both the local community and tourists. A transparent analysis, based on real scientific data, regarding the climatic impact, costs, and effectiveness of Dolomiti NordicSki's technological solutions.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/antholz-oberrasen.gpx"
-    ]
-  },
-  {
-    "id": "ahrntal-rein",
-    "prefix": "L06",
-    "name": "Ahrntal / Valle Aurina – Rein in Taufers / Riva di Tures",
-    "subName": "Centro Fondo & Biathlon Rein → Valle laterale → Skiworld Ahrntal",
-    "videoId": "tIV4WiX0t2c",
-    "durationText": "08:29 (509s)",
-    "videoTitle": "DolomitiNordicSki ValleAurina Ahrntal Kasern Sonnenloipe Kasern",
-    "description": "STRADA A — Analisi del tracciato d'alta quota a Rein in Taufers (1.600 m slm). Un percorso che illustra con onestà e trasparenza scientifica la sfida del riscaldamento globale in media montagna, valorizzando la ricchezza delle risposte strutturali e di sostenibilità della Valle Aurina.",
-    "pisteText": "Piste del Centro Fondo Rein: Loipe Angerer, Loipe Bach e Loipe Gasteiger",
-    "openingGuarantee": "Centro Fondo Rein aperto da dicembre con neve naturale ad alta percentuale — 1.600 m slm garantisce condizioni eccellenti nelle stagioni normali. In inverni difficili (come WS 2024/25) la sfida è reale: la Valle Aurina risponde con qualità del territorio e certificazioni di sostenibilità, non solo con neve artificiale. Accesso diretto con bus pubblico da Brunico.",
-    "scenicDetails": "Conca valliva aperta a 1.600 m slm, ai piedi dell'Hochgall e del Schneebiger Nock. 15 km di loipe in paesaggio alpino autentico, con poligono biathlon e scuola guidata da ex nazionale italiana. Valle Aurina: GSTC + Marchio SA Livello 3.",
-    "workNotes": "STRADA A con eccellenza locale. Dati DNS WS24/25: Ahrntal 100% km aperti, 9% kunstschnee (dato aggregato — Rein in stagioni difficili vende meno). Onestà narrativa: vulnerabilità climatica a bassa quota confermata dalle vendite, risposta è strutturale/territoriale. Centro Fondo: bar + noleggio + scuola + poligono biathlon. Barbara Ertl: nome e volto reale, ex nazionale IT biathlon. H06-01 è l'hotspot più importante: racconta il centro completo come infrastruttura sportiva comunitaria. Connessione con Kasern (prossima pista): stessa valle, quota più alta, neve più garantita — gradiente altitudinale come narrazione climatica concreta e onesta.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H06-01",
-        "name": "Centro Fondo & Biathlon Rein – sport di valle",
-        "trigger_sec": 15,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Centro Fondo Rein in Taufers / Riva di Tures a 1.600 m slm — nel cuore della Valle Aurina\n• Servizi completi: bar, noleggio sci, scuola sci fondo (tecnica classica e skating), spogliatoi, toilette\n• POLIGONO BIATHLON: tiro su bersagli a 50 m — sia per atleti che per turisti e famiglie\n• Scuola Sci Rieserferner: istruttori diplomati, lezioni private e di gruppo\n• Barbara Ertl: ex biathleta della squadra nazionale italiana, tra le tiratrici più precise della sua generazione — guida le sessioni biathlon per ospiti e appassionati\n• Sessione prova biathlon: 2 ore, anche senza sci, dai 12 anni, 8€ (5€ con HolidayPass)\n• 15 km di loipe di ogni livello: classico e skating ai piedi dell'Hochgall\n• Connessione DNS: parte della rete Dolomiti NordicSki con biglietto settimanale",
-        "name_it": "Centro Fondo & Biathlon Rein – sport di valle",
-        "infoText_it": "• Centro Fondo Rein in Taufers / Riva di Tures a 1.600 m slm — nel cuore della Valle Aurina\n• Servizi completi: bar, noleggio sci, scuola sci fondo (tecnica classica e skating), spogliatoi, toilette\n• POLIGONO BIATHLON: tiro su bersagli a 50 m — sia per atleti che per turisti e famiglie\n• Scuola Sci Rieserferner: istruttori diplomati, lezioni private e di gruppo\n• Barbara Ertl: ex biathleta della squadra nazionale italiana, tra le tiratrici più precise della sua generazione — guida le sessioni biathlon per ospiti e appassionati\n• Sessione prova biathlon: 2 ore, anche senza sci, dai 12 anni, 8€ (5€ con HolidayPass)\n• 15 km di loipe di ogni livello: classico e skating ai piedi dell'Hochgall\n• Connessione DNS: parte della rete Dolomiti NordicSki con biglietto settimanale",
-        "name_de": "Langlauf- & Biathlonzentrum Rein – Tal-Sport",
-        "name_en": "Rein Cross-Country & Biathlon Center – Valley Sports",
-        "infoText_de": "• Langlaufzentrum Rein in Taufers / Riva di Tures auf 1.600 m ü.d.M. — im Herzen des Ahrntals\n• Umfassende Dienstleistungen: Bar, Skiverleih, Langlaufschule (klassische Technik und Skating), Umkleideräume, Toiletten\n• BIATHLONZENTRUM: Schießen auf 50-m-Ziele — sowohl für Athleten als auch für Touristen und Familien\n• Skischule Rieserferner: ausgebildete Instruktoren, Privat- und Gruppenunterricht\n• Barbara Ertl: ehemalige Biathletin des italienischen Nationalteams, eine der präzisesten Schützinnen ihrer Generation — leitet Biathlon-Sessions für Gäste und Liebhaber\n• Biathlon-Probeeinheit: 2 Stunden, auch ohne Ski, ab 12 Jahren, 8€ (5€ mit HolidayPass)\n• 15 km Loipen aller Schwierigkeitsgrade: Klassik und Skating am Fuße des Hochgall\n• DNS-Anbindung: Teil des Dolomiti NordicSki Netzwerks mit Wochenkarte",
-        "infoText_en": "• Rein Cross-Country Center in Taufers / Riva di Tures at 1,600 m a.s.l. — in the heart of the Ahrntal Valley\n• Full services: bar, ski rental, cross-country ski school (classic and skating techniques), changing rooms, restrooms\n• BIATHLON RANGE: shooting at 50 m targets — for athletes as well as tourists and families\n• Rieserferner Ski School: certified instructors, private and group lessons\n• Barbara Ertl: former biathlete of the Italian national team, among the most accurate shooters of her generation — guides biathlon sessions for guests and enthusiasts\n• Biathlon trial session: 2 hours, even without skis, from 12 years old, €8 (€5 with HolidayPass)\n• 15 km of trails of all levels: classic and skating at the foot of Hochgall\n• DNS connection: part of the Dolomiti NordicSki network with a weekly ticket"
-      },
-      {
-        "id": "H06-02",
-        "name": "Valle Aurina – Sostenibilità strutturale",
-        "trigger_sec": 110,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Certificazione GSTC (Global Sustainable Tourism Council) — riconoscimento internazionale\n• Marchio Sostenibilità Alto Adige – Livello 3 (massimo livello provinciale)\n• Programma ComuneClima: politica energetica certificata, sviluppata con Energy Team interno del Comune di Valle Aurina\n• 80 cime oltre i 3.000 m: biodiversità alpina eccezionale, ecosistema integro\n• Valle tra 1.000 e 3.500 m di altitudine: gradiente completo da fondovalle a ghiacciaio\n• WS 2024/25: Valle Aurina tra i dati migliori DNS — alta percentuale di neve naturale\n• Il territorio funciona meglio dove la quota garantisce neve naturale: Kasern/Casere e Rein d'alta stagione vs fondovalle vulnerabile",
-        "name_it": "Valle Aurina – Sostenibilità strutturale",
-        "infoText_it": "• Certificazione GSTC (Global Sustainable Tourism Council) — riconoscimento internazionale\n• Marchio Sostenibilità Alto Adige – Livello 3 (massimo livello provinciale)\n• Programma ComuneClima: politica energetica certificata, sviluppata con Energy Team interno del Comune di Valle Aurina\n• 80 cime oltre i 3.000 m: biodiversità alpina eccezionale, ecosistema integro\n• Valle tra 1.000 e 3.500 m di altitudine: gradiente completo da fondovalle a ghiacciaio\n• WS 2024/25: Valle Aurina tra i dati migliori DNS — alta percentuale di neve naturale\n• Il territorio funciona meglio dove la quota garantisce neve naturale: Kasern/Casere e Rein d'alta stagione vs fondovalle vulnerabile",
-        "name_de": "Ahrntal – Strukturelle Nachhaltigkeit",
-        "name_en": "Ahrntal Valley – Structural Sustainability",
-        "infoText_de": "• GSTC-Zertifizierung (Global Sustainable Tourism Council) — internationale Anerkennung\n• Südtiroler Nachhaltigkeitssiegel – Stufe 3 (höchste Landesstufe)\n• KlimaGemeinde-Programm: zertifizierte Energiepolitik, entwickelt mit dem internen Energieteam der Gemeinde Ahrntal\n• 80 Gipfel über 3.000 m: außergewöhnliche alpine Biodiversität, intaktes Ökosystem\n• Tal zwischen 1.000 und 3.500 m Höhe: vollständiger Gradient vom Talboden bis zum Gletscher\n• WS 2024/25: Ahrntal unter den besten DNS-Daten — hoher Anteil an Naturschnee\n• Das Gebiet funktioniert besser, wo die Höhe Naturschnee garantiert: Kasern/Casere und Rein in der Hochsaison vs. anfälliger Talboden",
-        "infoText_en": "• GSTC Certification (Global Sustainable Tourism Council) — international recognition\n• South Tyrolean Sustainability Label – Level 3 (highest provincial level)\n• ClimateCommunity Program: certified energy policy, developed with the internal Energy Team of the Ahrntal Municipality\n• 80 peaks over 3,000 m: exceptional alpine biodiversity, intact ecosystem\n• Valley between 1,000 and 3,500 m altitude: complete gradient from valley floor to glacier\n• WS 2024/25: Ahrntal Valley among the best DNS data — high percentage of natural snow\n• The area performs best where altitude guarantees natural snow: Kasern/Casere and Rein in high season vs. vulnerable valley floor"
-      },
-      {
-        "id": "H06-03",
-        "name": "Arriva senza auto – GuestPass & Taste Ahrntal",
-        "trigger_sec": 185,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Bus linea 450 da Brunico (stazione FS) fino a Campo Tures, poi linea 452 fino a fermata 'Rein, Unterstatt' — 3 min a piedi\n• Treno Val Pusteria: collegamenti da Monaco, Innsbruck, Lienz, Fortezza, Bolzano\n• GuestPass: trasporto pubblico gratuito su tutto l'Alto Adige per gli ospiti\n• Taste Ahrntal (dal 2026): chi arriva con treno o autobus riceve box gastronomica con prodotti locali — mobilità premiata\n• Nuovo treno Val Pusteria 'NonStop' in costruzione: 15 min più veloce, senza cambio\n• Accesso senza auto = meno CO₂, più valle",
-        "name_it": "Arriva senza auto – GuestPass & Taste Ahrntal",
-        "infoText_it": "• Bus linea 450 da Brunico (stazione FS) fino a Campo Tures, poi linea 452 fino a fermata 'Rein, Unterstatt' — 3 min a piedi\n• Treno Val Pusteria: collegamenti da Monaco, Innsbruck, Lienz, Fortezza, Bolzano\n• GuestPass: trasporto pubblico gratuito su tutto l'Alto Adige per gli ospiti\n• Taste Ahrntal (dal 2026): chi arriva con treno o autobus riceve box gastronomica con prodotti locali — mobilità premiata\n• Nuovo treno Val Pusteria 'NonStop' in costruzione: 15 min più veloce, senza cambio\n• Accesso senza auto = meno CO₂, più valle",
-        "name_de": "Anreise ohne Auto – GuestPass & Taste Ahrntal",
-        "name_en": "Arrive without a car – GuestPass & Taste Ahrntal",
-        "infoText_de": "• Buslinie 450 von Bruneck (Bahnhof) nach Sand in Taufers, dann Linie 452 bis zur Haltestelle 'Rein, Unterstatt' — 3 Min. zu Fuß\n• Pustertal Bahn: Verbindungen von München, Innsbruck, Lienz, Franzensfeste, Bozen\n• GuestPass: kostenlose öffentliche Verkehrsmittel in ganz Südtirol für Gäste\n• Taste Ahrntal (ab 2026): Wer mit Zug oder Bus anreist, erhält eine Genussbox mit lokalen Produkten — belohnte Mobilität\n• Neue Pustertal Bahn 'NonStop' im Bau: 15 Min. schneller, ohne Umsteigen\n• Autofreie Anreise = weniger CO₂, mehr Tal",
-        "infoText_en": "• Bus line 450 from Bruneck (train station) to Sand in Taufers, then line 452 to 'Rein, Unterstatt' stop — 3 min walk\n• Pustertal Train: connections from Munich, Innsbruck, Lienz, Franzensfeste, Bolzano\n• GuestPass: free public transport throughout South Tyrol for guests\n• Taste Ahrntal (from 2026): Those arriving by train or bus receive a gourmet box with local products — rewarded mobility\n• New Pustertal 'NonStop' train under construction: 15 min faster, without changes\n• Car-free access = less CO₂, more valley"
-      },
-      {
-        "id": "H06-04",
-        "name": "Skiworld Ahrntal – Una valle, quattro stagioni",
-        "trigger_sec": 260,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Skiworld Ahrntal: Speikboden + Klausberg — sci alpino nella stessa valle del fondo\n• 4 km piste da sci alpino a Rein (1.583–1.835 m), 2 impianti — comprensorio locale integrato\n• Estate: cabinovie aperte illimitate maggio–giugno per escursionismo e MTB\n• La Valle Aurina in estate: acquapark, Dinoland, vie ferrate, rifugi alpini, speleoterapia a Predoi (Casere)\n• Stesso filo narrativo Toblach/Nordic Arena: infrastruttura che funziona in tutte le stagioni\n• Quattro centri fondo nella stessa valle: Kasern, Rein, Weißenbach, Mühlwald — ognuno con carattere proprio",
-        "name_it": "Skiworld Ahrntal – Una valle, quattro stagioni",
-        "infoText_it": "• Skiworld Ahrntal: Speikboden + Klausberg — sci alpino nella stessa valle del fondo\n• 4 km piste da sci alpino a Rein (1.583–1.835 m), 2 impianti — comprensorio locale integrato\n• Estate: cabinovie aperte illimitate maggio–giugno per escursionismo e MTB\n• La Valle Aurina in estate: acquapark, Dinoland, vie ferrate, rifugi alpini, speleoterapia a Predoi (Casere)\n• Stesso filo narrativo Toblach/Nordic Arena: infrastruttura che funziona in tutte le stagioni\n• Quattro centri fondo nella stessa valle: Kasern, Rein, Weißenbach, Mühlwald — ognuno con carattere proprio",
-        "name_de": "Skiworld Ahrntal – Ein Tal, vier Jahreszeiten",
-        "name_en": "Skiworld Ahrntal – One Valley, Four Seasons",
-        "infoText_de": "• Skiworld Ahrntal: Speikboden + Klausberg — alpiner Skilauf im selben Tal wie der Langlauf\n• 4 km Skipisten in Rein (1.583–1.835 m), 2 Anlagen — integriertes lokales Skigebiet\n• Sommer: unbegrenzt geöffnete Gondelbahnen Mai–Juni für Wanderungen und MTB\n• Das Ahrntal im Sommer: Aquapark, Dinoland, Klettersteige, Almhütten, Speläotherapie in Prettau (Kasern)\n• Gleicher narrativer Faden wie Toblach/Nordic Arena: Infrastruktur, die zu jeder Jahreszeit funktioniert\n• Vier Langlaufzentren im selben Tal: Kasern, Rein, Weißenbach, Mühlwald — jedes mit eigenem Charakter",
-        "infoText_en": "• Skiworld Ahrntal: Speikboden + Klausberg — alpine skiing in the same valley as cross-country skiing\n• 4 km of alpine ski slopes in Rein (1,583–1,835 m), 2 lifts — integrated local ski area\n• Summer: unlimited gondola lifts open May–June for hiking and MTB\n• The Ahrntal Valley in summer: aqua park, Dinoland, via ferratas, alpine huts, speleotherapy in Predoi (Kasern)\n• Same narrative as Toblach/Nordic Arena: infrastructure that functions in all seasons\n• Four cross-country centers in the same valley: Kasern, Rein, Weißenbach, Mühlwald — each with its own character"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L06-01",
-        "start_sec": 15,
-        "end_sec": 45,
-        "duration_sec": 30,
-        "label": "Centro Fondo Rein e la Cultura del Biathlon",
-        "tag": "Biathlon Quotidiano",
-        "highlight_descrizione_visiva": "La telecamera inquadra le strutture accoglienti del Centro Fondo Rein, comprensivo di noleggio, scuola di sci ed il poligono biathlon dove gli appassionati locali si cimentano nel tiro a segno a 50 metri.",
-        "perche_tenerlo": "Mostra come l'unione di sci di fondo e biathlon sia parte integrante della cultura quotidiana della valle, offrendo un'infrastruttura completa a misura di cittadino e ospite.",
-        "confidenza_1_5": 5,
-        "label_it": "Centro Fondo Rein e la Cultura del Biathlon",
-        "tag_it": "Biathlon Quotidiano",
-        "highlight_descrizione_visiva_it": "La telecamera inquadra le strutture accoglienti del Centro Fondo Rein, comprensivo di noleggio, scuola di sci ed il poligono biathlon dove gli appassionati locali si cimentano nel tiro a segno a 50 metri.",
-        "perche_tenerlo_it": "Mostra come l'unione di sci di fondo e biathlon sia parte integrante della cultura quotidiana della valle, offrendo un'infrastruttura completa a misura di cittadino e ospite.",
-        "label_de": "Langlaufzentrum Rein und die Biathlonkultur",
-        "label_en": "Rein Cross-Country Center and Biathlon Culture",
-        "tag_de": "Alltägliches Biathlon",
-        "tag_en": "Daily Biathlon",
-        "highlight_descrizione_visiva_de": "Die Kamera zeigt die einladenden Einrichtungen des Langlaufzentrums Rein, einschließlich Skiverleih, Skischule und das Biathlonzentrum, wo lokale Enthusiasten sich im 50-Meter-Schießen versuchen.",
-        "highlight_descrizione_visiva_en": "The camera captures the welcoming facilities of the Rein Cross-Country Center, including ski rental, ski school, and the biathlon range where local enthusiasts practice 50-meter target shooting.",
-        "perche_tenerlo_de": "Es zeigt, wie die Verbindung von Langlauf und Biathlon ein integraler Bestandteil der täglichen Kultur des Tals ist und eine umfassende Infrastruktur für Einheimische und Gäste bietet.",
-        "perche_tenerlo_en": "It shows how the combination of cross-country skiing and biathlon is an integral part of the valley's daily culture, offering a complete infrastructure tailored to locals and guests."
-      },
-      {
-        "segment_id": "L06-02",
-        "start_sec": 65,
-        "end_sec": 95,
-        "duration_sec": 30,
-        "label": "Scivolata Fluida nella Conca di Rein",
-        "tag": "Conca Valliva",
-        "highlight_descrizione_visiva": "Il tracciato si snoda ampio e sinuoso lungo la conca soleggiata e aperta di Rein. Sciatori si muovono con disinvoltura alternando tecnica classica e skating, circondati da spettacolari vette imbiancate.",
-        "perche_tenerlo": "Celebra la generosità dello spazio aperto a 1.600 metri, che garantisce ampiezza visiva e tracciati confortevoli per qualsiasi livello tecnico.",
-        "confidenza_1_5": 5,
-        "label_it": "Scivolata Fluida nella Conca di Rein",
-        "tag_it": "Conca Valliva",
-        "highlight_descrizione_visiva_it": "Il tracciato si snoda ampio e sinuoso lungo la conca soleggiata e aperta di Rein. Sciatori si muovono con disinvoltura alternando tecnica classica e skating, circondati da spettacolari vette imbiancate.",
-        "perche_tenerlo_it": "Celebra la generosità dello spazio aperto a 1.600 metri, che garantisce ampiezza visiva e tracciati confortevoli per qualsiasi livello tecnico.",
-        "label_de": "Sanftes Gleiten im Rein-Becken",
-        "label_en": "Smooth Gliding in the Rein Basin",
-        "tag_de": "Talbecken",
-        "tag_en": "Valley Basin",
-        "highlight_descrizione_visiva_de": "Die Loipe schlängelt sich weitläufig und geschwungen durch das sonnige und offene Rein-Becken. Skifahrer bewegen sich mühelos, wechseln zwischen klassischer Technik und Skating, umgeben von spektakulären verschneiten Gipfeln.",
-        "highlight_descrizione_visiva_en": "The trail winds widely and sinuously along the sunny and open Rein basin. Skiers move with ease, alternating between classic and skating techniques, surrounded by spectacular snow-covered peaks.",
-        "perche_tenerlo_de": "Es zelebriert die Großzügigkeit des offenen Raumes auf 1.600 Metern, der visuelle Weite und komfortable Loipen für jedes technische Niveau garantiert.",
-        "perche_tenerlo_en": "It celebrates the generosity of the open space at 1,600 meters, which guarantees visual expansiveness and comfortable trails for any technical level."
-      },
-      {
-        "segment_id": "L06-03",
-        "start_sec": 110,
-        "end_sec": 140,
-        "duration_sec": 30,
-        "label": "Montagna Autentica e Paesaggio di Valle",
-        "tag": "Natura Autentica",
-        "highlight_descrizione_visiva": "La pista passa a ridosso di antichi masi montani in legno e costeggia ruscelli d'alta quota, mantenendo un'atmosfera di rustica intimità e wilderness, libera da installazioni turistiche pesanti.",
-        "perche_tenerlo": "Valorizza il carattere rurale e la purezza paesaggistica dell'Ahrntal, ponendola in elegante contrappunto con la maestosità olimpica della vicina Anterselva.",
-        "confidenza_1_5": 5,
-        "label_it": "Montagna Autentica e Paesaggio di Valle",
-        "tag_it": "Natura Autentica",
-        "highlight_descrizione_visiva_it": "La pista passa a ridosso di antichi masi montani in legno e costeggia ruscelli d'alta quota, mantenendo un'atmosfera di rustica intimità e wilderness, libera da installazioni turistiche pesanti.",
-        "perche_tenerlo_it": "Valorizza il carattere rurale e la purezza paesaggistica dell'Ahrntal, ponendola in elegante contrappunto con la maestosità olimpica della vicina Anterselva.",
-        "label_de": "Authentische Bergwelt und Tal-Landschaft",
-        "label_en": "Authentic Mountain and Valley Landscape",
-        "tag_de": "Authentische Natur",
-        "tag_en": "Authentic Nature",
-        "highlight_descrizione_visiva_de": "Die Loipe führt an alten hölzernen Bergbauernhöfen vorbei und entlang von Gebirgsbächen, wobei sie eine Atmosphäre rustikaler Intimität und Wildnis bewahrt, frei von aufdringlichen touristischen Installationen.",
-        "highlight_descrizione_visiva_en": "The trail passes close to ancient wooden mountain farms and runs alongside high-altitude streams, maintaining an atmosphere of rustic intimacy and wilderness, free from heavy tourist installations.",
-        "perche_tenerlo_de": "Es hebt den ländlichen Charakter und die landschaftliche Reinheit des Ahrntals hervor und setzt es elegant in Kontrast zur olympischen Majestät des nahen Antholztals.",
-        "perche_tenerlo_en": "It highlights the rural character and scenic purity of the Ahrntal Valley, placing it in elegant counterpoint to the Olympic majesty of nearby Antholz."
-      },
-      {
-        "segment_id": "L06-04",
-        "start_sec": 185,
-        "end_sec": 215,
-        "duration_sec": 30,
-        "label": "Consapevolezza e Sfida Climatica Locale",
-        "tag": "Sfida Climatica",
-        "highlight_descrizione_visiva": "Inquadratura laterale ravvicinata della pista in cui la neve naturale, sebbene diffusa sul piano sciabile, appare più rada ai margini con sprazzi di vegetazione d'alta quota che spuntano spontaneamente.",
-        "perche_tenerlo": "Fornisce una testimonianza onesta e trasparente delle variazioni climatiche anche a 1.600 metri, sposando pienamente la filosofia informativa e di sensibilizzazione Interreg.",
-        "confidenza_1_5": 5,
-        "label_it": "Consapevolezza e Sfida Climatica Locale",
-        "tag_it": "Sfida Climatica",
-        "highlight_descrizione_visiva_it": "Inquadratura laterale ravvicinata della pista in cui la neve naturale, sebbene diffusa sul piano sciabile, appare più rada ai margini con sprazzi di vegetazione d'alta quota che spuntano spontaneamente.",
-        "perche_tenerlo_it": "Fornisce una testimonianza onesta e trasparente delle variazioni climatiche anche a 1.600 metri, sposando pienamente la filosofia informativa e di sensibilizzazione Interreg.",
-        "label_de": "Bewusstsein und lokale Klima-Herausforderung",
-        "label_en": "Awareness and Local Climate Challenge",
-        "tag_de": "Klima-Herausforderung",
-        "tag_en": "Climate Challenge",
-        "highlight_descrizione_visiva_de": "Nahaufnahme von der Loipe, auf der Naturschnee zwar auf der gesamten Skifläche verbreitet ist, an den Rändern jedoch spärlicher wirkt, mit vereinzelt hervorlugender hochalpiner Vegetation.",
-        "highlight_descrizione_visiva_en": "Close-up side shot of the trail where natural snow, although spread across the skiable surface, appears sparser at the edges with spontaneous high-altitude vegetation peeking through.",
-        "perche_tenerlo_de": "Es liefert ein ehrliches und transparentes Zeugnis der Klimaveränderungen auch auf 1.600 Metern und entspricht voll und ganz der Interreg-Informations- und Sensibilisierungsphilosophie.",
-        "perche_tenerlo_en": "It provides an honest and transparent testimony of climate variations even at 1,600 meters, fully embracing the Interreg information and awareness philosophy."
-      },
-      {
-        "segment_id": "L06-05",
-        "start_sec": 260,
-        "end_sec": 290,
-        "duration_sec": 30,
-        "label": "Skiworld Ahrntal – Rete Integrata Multi-Stagione",
-        "tag": "Infrastruttura Multi-Stagione",
-        "highlight_descrizione_visiva": "Vengono riprese le indicazioni per lo Skiworld Ahrntal e l'accesso coordinato ai servizi locali di trasporto pubblico, che collegano il fondo all'experience alpina di Speikboden e Klausberg.",
-        "perche_tenerlo": "Illustra la visione di un comprensorio integrato che valorizza il territorio tutto l'anno e favorisce soluzioni di mobilità e ospitalità sostenibili e interconnesse.",
-        "confidenza_1_5": 5,
-        "label_it": "Skiworld Ahrntal – Rete Integrata Multi-Stagione",
-        "tag_it": "Infrastruttura Multi-Stagione",
-        "highlight_descrizione_visiva_it": "Vengono riprese le indicazioni per lo Skiworld Ahrntal e l'accesso coordinato ai servizi locali di trasporto pubblico, che collegano il fondo all'experience alpina di Speikboden e Klausberg.",
-        "perche_tenerlo_it": "Illustra la visione di un comprensorio integrato che valorizza il territorio tutto l'anno e favorisce soluzioni di mobilità e ospitalità sostenibili e interconnesse.",
-        "label_de": "Skiworld Ahrntal – Integriertes Mehrjahresnetzwerk",
-        "label_en": "Skiworld Ahrntal – Integrated Multi-Season Network",
-        "tag_de": "Mehrjahres-Infrastruktur",
-        "tag_en": "Multi-Season Infrastructure",
-        "highlight_descrizione_visiva_de": "Die Beschilderung für die Skiworld Ahrntal und der koordinierte Zugang zu den lokalen öffentlichen Verkehrsmitteln, die den Langlauf mit dem alpinen Erlebnis von Speikboden und Klausberg verbinden, werden gezeigt.",
-        "highlight_descrizione_visiva_en": "The signage for the Skiworld Ahrntal and coordinated access to local public transport services, which connect cross-country skiing to the alpine experience of Speikboden and Klausberg, are filmed.",
-        "perche_tenerlo_de": "Dies veranschaulicht die Vision einer integrierten Destination, die die Region das ganze Jahr über aufwertet und nachhaltige sowie vernetzte Mobilitäts- und Beherbergungslösungen fördert.",
-        "perche_tenerlo_en": "It illustrates the vision of an integrated resort area that enhances the region year-round and promotes sustainable and interconnected mobility and hospitality solutions."
-      },
-      {
-        "segment_id": "L06-06",
-        "start_sec": 410,
-        "end_sec": 440,
-        "duration_sec": 30,
-        "label": "Momento Immersivo sotto l'Hochgall",
-        "tag": "Momento Immersivo",
-        "highlight_descrizione_visiva": "Un maestoso piano sequenza mette in risalto l'immensa sagoma rocciosa dell'Hochgall che domina maestosa la conca innevata. Il silenzio assordante dell'alta montagna avvolge il tracciato in un'atmosfera magica.",
-        "perche_tenerlo": "Costituisce il momento di maggior pregio visivo ed emotivo del video, trasmettendo al meglio la sensazione di pace e la forza ancestrale delle Alpi Aurine.",
-        "confidenza_1_5": 5,
-        "label_it": "Momento Immersivo sotto l'Hochgall",
-        "tag_it": "Momento Immersivo",
-        "highlight_descrizione_visiva_it": "Un maestoso piano sequenza mette in risalto l'immensa sagoma rocciosa dell'Hochgall che domina maestosa la conca innevata. Il silenzio assordante dell'alta montagna avvolge il tracciato in un'atmosfera magica.",
-        "perche_tenerlo_it": "Costituisce il momento di maggior pregio visivo ed emotivo del video, trasmettendo al meglio la sensazione di pace e la forza ancestrale delle Alpi Aurine.",
-        "label_de": "Immersiver Moment unter dem Hochgall",
-        "label_en": "Immersive Moment beneath the Hochgall",
-        "tag_de": "Immersiver Moment",
-        "tag_en": "Immersive Moment",
-        "highlight_descrizione_visiva_de": "Eine majestätische Plansequenz hebt die immense Felssilhouette des Hochgall hervor, die das verschneite Becken majestätisch dominiert. Die ohrenbetäubende Stille des Hochgebirges hüllt die Loipe in eine magische Atmosphäre.",
-        "highlight_descrizione_visiva_en": "A majestic long take highlights the immense rocky silhouette of Hochgall, majestically dominating the snow-covered basin. The deafening silence of the high mountains envelops the trail in a magical atmosphere.",
-        "perche_tenerlo_de": "Dies ist der visuell und emotional wertvollste Moment des Videos, der das Gefühl von Frieden und die ursprüngliche Kraft der Zillertaler Alpen am besten vermittelt.",
-        "perche_tenerlo_en": "This constitutes the most visually and emotionally valuable moment of the video, best conveying the feeling of peace and the ancestral power of the Ahrntal Alps."
-      }
-    ],
-    "name_it": "Ahrntal / Valle Aurina – Rein in Taufers / Riva di Tures",
-    "name_de": "Ahrntal / Valle Aurina – Rein in Taufers / Riva di Tures",
-    "name_en": "Ahrntal / Valle Aurina – Rein in Taufers / Riva di Tures",
-    "description_it": "STRADA A — Analisi del tracciato d'alta quota a Rein in Taufers (1.600 m slm). Un percorso che illustra con onestà e trasparenza scientifica la sfida del riscaldamento globale in media montagna, valorizzando la ricchezza delle risposte strutturali e di sostenibilità della Valle Aurina.",
-    "description_de": "STRADA A — Analyse der Höhenloipe in Rein in Taufers (1.600 m ü.d.M.). Eine Tour, die ehrlich und wissenschaftlich transparent die Herausforderung der globalen Erwärmung im Mittelgebirge aufzeigt und dabei die vielfältigen strukturellen und nachhaltigen Antworten des Ahrntals hervorhebt.",
-    "description_en": "ROUTE A — Analysis of the high-altitude track in Rein in Taufers (1,600 m a.s.l.). A route that honestly and scientifically transparently illustrates the challenge of global warming in medium-altitude mountains, highlighting the rich structural and sustainability responses of the Ahrntal Valley.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/ahrntal-rein-in-taufers.gpx"
-    ]
-  },
-  {
-    "id": "ahrntal-kasern",
-    "prefix": "L05",
-    "name": "Ahrntal / Valle Aurina – Kasern-Casere",
-    "subName": "Sonnenloipe → Fine Valle → Soglia delle Alpi",
-    "videoId": "Wsw9SFHYpD0",
-    "durationText": "07:56 (476s)",
-    "videoTitle": "DolomitiNordicSki ValleAurina Ahrntal Rein in Taufers Rundloipe Rein in Taufers",
-    "description": "STRADA B — Un viaggio nel punto più settentrionale d'Italia, a 1.600 m slm. Casere è la soglia dove finisce la strada e inizia la wilderness alpina: un tracciato ad altissima affidabilità nevosa naturale dominato dai ghiacciai del Pizzo Rosso, ricco di una storia millenaria di minatori, pellegrini e cura respiratoria nel cuore della montagna.",
-    "pisteText": "Sonnenloipe (Pista del Sole di Casere)",
-    "openingGuarantee": "Casere / Kasern: la loipe più alta e più garantita della Valle Aurina. Neve naturale abbondante da dicembre grazie all'alta quota e all'esposizione soleggiata della Sonnenloipe. Parco Naturale Vedrette di Ries-Aurina — territorio intatto e incontaminato. Il luogo dove la Valle Aurina mostra il suo volto più estremo e più autentico.",
-    "scenicDetails": "Fine della strada carrabile italiana verso nord. Terzo centro abitato più a nord d'Italia, porta verso la Vetta d'Italia (2.912 m — punto più settentrionale della penisola). Dominata dal Pizzo Rosso e dal Picco dei Tre Signori con i ghiacciai delle Vedrette di Ries. Centro Visite del Parco Naturale, Cappella del 1455, Berghotel operativo da 500 anni. La DNS nella sua forma più estrema.",
-    "workNotes": "STRADA B — unicità geografica assoluta. Casere è narrativamente la più ricca di tutte le 10 piste. 5 hotspot: geografia estrema, loipe garantita, parco naturale, storia sacra/mineraria, speleoterapia. Connessione narrativa interna alla Valle Aurina: Oberrasen (problema neve) → Rein (risposta locale) → Kasern (qui la quota risolve tutto naturalmente). Connessione con Anterselva: stesso Parco Vedrette di Ries, stessa area protetta che tocca il Passo Stalle. Connessione con Osttirol: entrambe porte verso gli Alti Tauri. Vetta d'Italia (2.912 m): il dato geografico più forte e verificabile — punto più settentrionale della penisola italiana, raggiungibile solo da Casere. Berghotel Kasern: 500+ anni di attività ininterrotta — il dato storico più forte in tutta la rete DNS.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H05-01",
-        "name": "Casere / Kasern – il confine del mondo italiano",
-        "trigger_sec": 25,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Casere / Kasern: 1.600 m slm, 87 abitanti\n• Terzo centro abitato più a nord d'Italia\n• La strada carrabile finisce qui: oltre si va solo a piedi verso la Vetta d'Italia (2.912 m) — punto più settentrionale della penisola italiana\n• Prima attestazione storica: 1315-1325 come 'ze Chesern' (casera = malga di formaggio)\n• Il nome tedesco Knappenegg significa 'cresta dei minatori' — la storia mineraria è scritta anche nel toponimo\n• Connessione con gli Alti Tauri austriaci: la stessa area protetta che tocca anche il Passo Stalle di Anterselva",
-        "name_it": "Casere / Kasern – il confine del mondo italiano",
-        "infoText_it": "• Casere / Kasern: 1.600 m slm, 87 abitanti\n• Terzo centro abitato più a nord d'Italia\n• La strada carrabile finisce qui: oltre si va solo a piedi verso la Vetta d'Italia (2.912 m) — punto più settentrionale della penisola italiana\n• Prima attestazione storica: 1315-1325 come 'ze Chesern' (casera = malga di formaggio)\n• Il nome tedesco Knappenegg significa 'cresta dei minatori' — la storia mineraria è scritta anche nel toponimo\n• Connessione con gli Alti Tauri austriaci: la stessa area protetta che tocca anche il Passo Stalle di Anterselva",
-        "name_de": "Casere / Kasern – il confine del mondo italiano",
-        "name_en": "Casere / Kasern – il confine del mondo italiano",
-        "infoText_de": "• Casere / Kasern: 1.600 m slm, 87 abitanti\n• Terzo centro abitato più a nord d'Italia\n• La strada carrabile finisce qui: oltre si va solo a piedi verso la Vetta d'Italia (2.912 m) — punto più settentrionale della penisola italiana\n• Prima attestazione storica: 1315-1325 come 'ze Chesern' (casera = malga di formaggio)\n• Il nome tedesco Knappenegg significa 'cresta dei minatori' — la storia mineraria è scritta anche nel toponimo\n• Connessione con gli Alti Tauri austriaci: la stessa area protetta che tocca anche il Passo Stalle di Anterselva",
-        "infoText_en": "• Casere / Kasern: 1.600 m slm, 87 abitanti\n• Terzo centro abitato più a nord d'Italia\n• La strada carrabile finisce qui: oltre si va solo a piedi verso la Vetta d'Italia (2.912 m) — punto più settentrionale della penisola italiana\n• Prima attestazione storica: 1315-1325 come 'ze Chesern' (casera = malga di formaggio)\n• Il nome tedesco Knappenegg significa 'cresta dei minatori' — la storia mineraria è scritta anche nel toponimo\n• Connessione con gli Alti Tauri austriaci: la stessa area protetta che tocca anche il Passo Stalle di Anterselva"
-      },
-      {
-        "id": "H05-02",
-        "name": "Sonnenloipe – la pista del sole garantita",
-        "trigger_sec": 165,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Sonnenloipe: 'pista del sole' — la più soleggiata e garantita della Valle Aurina\n• Alta quota + espionage favorevole = neve naturale affidabile da dicembre\n• Parte dal parcheggio terminale di Casere: la più estrema e autentica delle loipe DNS\n• Stile classico e skating su terreno aperto\n• Contrasto narrativo con Rein/Oberrasen: qui il clima funziona ancora — la quota è la risposta naturale al cambiamento climatico\n• Valle Aurina WS 2024/25: 9% neve artificiale, tra i dati migliori della rete DNS",
-        "name_it": "Sonnenloipe – la pista del sole garantita",
-        "infoText_it": "• Sonnenloipe: 'pista del sole' — la più soleggiata e garantita della Valle Aurina\n• Alta quota + espionage favorevole = neve naturale affidabile da dicembre\n• Parte dal parcheggio terminale di Casere: la più estrema e autentica delle loipe DNS\n• Stile classico e skating su terreno aperto\n• Contrasto narrativo con Rein/Oberrasen: qui il clima funziona ancora — la quota è la risposta naturale al cambiamento climatico\n• Valle Aurina WS 2024/25: 9% neve artificiale, tra i dati migliori della rete DNS",
-        "name_de": "Sonnenloipe – la pista del sole garantita",
-        "name_en": "Sonnenloipe – la pista del sole garantita",
-        "infoText_de": "• Sonnenloipe: 'pista del sole' — la più soleggiata e garantita della Valle Aurina\n• Alta quota + espionage favorevole = neve naturale affidabile da dicembre\n• Parte dal parcheggio terminale di Casere: la più estrema e autentica delle loipe DNS\n• Stile classico e skating su terreno aperto\n• Contrasto narrativo con Rein/Oberrasen: qui il clima funziona ancora — la quota è la risposta naturale al cambiamento climatico\n• Valle Aurina WS 2024/25: 9% neve artificiale, tra i dati migliori della rete DNS",
-        "infoText_en": "• Sonnenloipe: 'pista del sole' — la più soleggiata e garantita della Valle Aurina\n• Alta quota + espionage favorevole = neve naturale affidabile da dicembre\n• Parte dal parcheggio terminale di Casere: la più estrema e autentica delle loipe DNS\n• Stile classico e skating su terreno aperto\n• Contrasto narrativo con Rein/Oberrasen: qui il clima funziona ancora — la quota è la risposta naturale al cambiamento climatico\n• Valle Aurina WS 2024/25: 9% neve artificiale, tra i dati migliori della rete DNS"
-      },
-      {
-        "id": "H05-03",
-        "name": "Parco Naturale Vedrette di Ries-Aurina",
-        "trigger_sec": 315,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Centro Visite del Parco Naturale situato proprio a Casere, dove finisce la strada\n• Plastico 3D del paesaggio, mostra sulla vita alpina, film 'Vivere a Predoi'\n• Il parco confina con il Parco Nazionale Alti Tauri (Austria): la più grande area protetta continua d'Europa\n• 80 cime oltre i 3.000 m nella stessa area\n• Ghiacciai del gruppo Vedrette di Ries visibili direttamente dalla loipe\n• Informazioni su agricoltura e artigianato dell'Alta Valle Aurina",
-        "name_it": "Parco Naturale Vedrette di Ries-Aurina",
-        "infoText_it": "• Centro Visite del Parco Naturale situato proprio a Casere, dove finisce la strada\n• Plastico 3D del paesaggio, mostra sulla vita alpina, film 'Vivere a Predoi'\n• Il parco confina con il Parco Nazionale Alti Tauri (Austria): la più grande area protetta continua d'Europa\n• 80 cime oltre i 3.000 m nella stessa area\n• Ghiacciai del gruppo Vedrette di Ries visibili direttamente dalla loipe\n• Informazioni su agricoltura e artigianato dell'Alta Valle Aurina",
-        "name_de": "Parco Naturale Vedrette di Ries-Aurina",
-        "name_en": "Parco Naturale Vedrette di Ries-Aurina",
-        "infoText_de": "• Centro Visite del Parco Naturale situato proprio a Casere, dove finisce la strada\n• Plastico 3D del paesaggio, mostra sulla vita alpina, film 'Vivere a Predoi'\n• Il parco confina con il Parco Nazionale Alti Tauri (Austria): la più grande area protetta continua d'Europa\n• 80 cime oltre i 3.000 m nella stessa area\n• Ghiacciai del gruppo Vedrette di Ries visibili direttamente dalla loipe\n• Informazioni su agricoltura e artigianato dell'Alta Valle Aurina",
-        "infoText_en": "• Centro Visite del Parco Naturale situato proprio a Casere, dove finisce la strada\n• Plastico 3D del paesaggio, mostra sulla vita alpina, film 'Vivere a Predoi'\n• Il parco confina con il Parco Nazionale Alti Tauri (Austria): la più grande area protetta continua d'Europa\n• 80 cime oltre i 3.000 m nella stessa area\n• Ghiacciai del gruppo Vedrette di Ries visibili direttamente dalla loipe\n• Informazioni su agricoltura e artigianato dell'Alta Valle Aurina"
-      },
-      {
-        "id": "H05-04",
-        "name": "Cappella di Santo Spirito – 1455",
-        "trigger_sec": 320,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Heiliggeistkirche / Chiesa di Santo Spirito: costruita nel 1455 in stile tardogotico\n• Una delle chiese più antiche dell'Alto Adige\n• Era cappella dei minatori tirolesi e austriaci che attraversavano il Passo dei Tauri diretti a Salisburgo — rifugio spirituale prima delle ardue ascese alpine\n• Campanile a punta con tetto rosso: simbolo visivo di Casere, iconico nella neve\n• Il 'Schliefstein': la pietra del perdono dei peccati — tradizione popolare secolare\n• Il Berghotel Kasern accanto: operativo ininterrottamente da oltre 500 anni — prima ospizio per minatori e pellegrini, oggi hotel alpino",
-        "name_it": "Cappella di Santo Spirito – 1455",
-        "infoText_it": "• Heiliggeistkirche / Chiesa di Santo Spirito: costruita nel 1455 in stile tardogotico\n• Una delle chiese più antiche dell'Alto Adige\n• Era cappella dei minatori tirolesi e austriaci che attraversavano il Passo dei Tauri diretti a Salisburgo — rifugio spirituale prima delle ardue ascese alpine\n• Campanile a punta con tetto rosso: simbolo visivo di Casere, iconico nella neve\n• Il 'Schliefstein': la pietra del perdono dei peccati — tradizione popolare secolare\n• Il Berghotel Kasern accanto: operativo ininterrottamente da oltre 500 anni — prima ospizio per minatori e pellegrini, oggi hotel alpino",
-        "name_de": "Cappella di Santo Spirito – 1455",
-        "name_en": "Cappella di Santo Spirito – 1455",
-        "infoText_de": "• Heiliggeistkirche / Chiesa di Santo Spirito: costruita nel 1455 in stile tardogotico\n• Una delle chiese più antiche dell'Alto Adige\n• Era cappella dei minatori tirolesi e austriaci che attraversavano il Passo dei Tauri diretti a Salisburgo — rifugio spirituale prima delle ardue ascese alpine\n• Campanile a punta con tetto rosso: simbolo visivo di Casere, iconico nella neve\n• Il 'Schliefstein': la pietra del perdono dei peccati — tradizione popolare secolare\n• Il Berghotel Kasern accanto: operativo ininterrottamente da oltre 500 anni — prima ospizio per minatori e pellegrini, oggi hotel alpino",
-        "infoText_en": "• Heiliggeistkirche / Chiesa di Santo Spirito: costruita nel 1455 in stile tardogotico\n• Una delle chiese più antiche dell'Alto Adige\n• Era cappella dei minatori tirolesi e austriaci che attraversavano il Passo dei Tauri diretti a Salisburgo — rifugio spirituale prima delle ardue ascese alpine\n• Campanile a punta con tetto rosso: simbolo visivo di Casere, iconico nella neve\n• Il 'Schliefstein': la pietra del perdono dei peccati — tradizione popolare secolare\n• Il Berghotel Kasern accanto: operativo ininterrottamente da oltre 500 anni — prima ospizio per minatori e pellegrini, oggi hotel alpino"
-      },
-      {
-        "id": "H05-05",
-        "name": "Miniere di Predoi & Speleoterapia",
-        "trigger_sec": 385,
-        "panoee_url": "https://tour.panoee.net/69ef34fcba25609f794ff6ed",
-        "infoText": "• Miniere di rame di Predoi: attive dalla preistoria, documentate dal Quattrocento\n• 7 gallerie orizzontali parallele scavate inseguendo il filone di rame fino a 2.000 m\n• Centro Climatico Predoi: unico in Italia — speleoterapia in galleria a 1,1 km dalla luce del giorno, temperatura costante 8-10°C\n• Indicato per asma, allergie, disturbi respiratori — riconosciuto in Austria, Germania, Slovenia, Repubblica Ceca\n• Motto: 'Io respiro' — aria purissima nel cuore della montagna\n• Museo delle Miniere a Cadipietra (Steinhaus): storia mineraria dall'estrazione al museo\n• La leggenda: un contadino che tornava con un toro scoprì il primo filone di rame quando l'animale scalciò nel terreno luccicante",
-        "name_it": "Miniere di Predoi & Speleoterapia",
-        "infoText_it": "• Miniere di rame di Predoi: attive dalla preistoria, documentate dal Quattrocento\n• 7 gallerie orizzontali parallele scavate inseguendo il filone di rame fino a 2.000 m\n• Centro Climatico Predoi: unico in Italia — speleoterapia in galleria a 1,1 km dalla luce del giorno, temperatura costante 8-10°C\n• Indicato per asma, allergie, disturbi respiratori — riconosciuto in Austria, Germania, Slovenia, Repubblica Ceca\n• Motto: 'Io respiro' — aria purissima nel cuore della montagna\n• Museo delle Miniere a Cadipietra (Steinhaus): storia mineraria dall'estrazione al museo\n• La leggenda: un contadino che tornava con un toro scoprì il primo filone di rame quando l'animale scalciò nel terreno luccicante",
-        "name_de": "Miniere di Predoi & Speleoterapia",
-        "name_en": "Miniere di Predoi & Speleoterapia",
-        "infoText_de": "• Miniere di rame di Predoi: attive dalla preistoria, documentate dal Quattrocento\n• 7 gallerie orizzontali parallele scavate inseguendo il filone di rame fino a 2.000 m\n• Centro Climatico Predoi: unico in Italia — speleoterapia in galleria a 1,1 km dalla luce del giorno, temperatura costante 8-10°C\n• Indicato per asma, allergie, disturbi respiratori — riconosciuto in Austria, Germania, Slovenia, Repubblica Ceca\n• Motto: 'Io respiro' — aria purissima nel cuore della montagna\n• Museo delle Miniere a Cadipietra (Steinhaus): storia mineraria dall'estrazione al museo\n• La leggenda: un contadino che tornava con un toro scoprì il primo filone di rame quando l'animale scalciò nel terreno luccicante",
-        "infoText_en": "• Miniere di rame di Predoi: attive dalla preistoria, documentate dal Quattrocento\n• 7 gallerie orizzontali parallele scavate inseguendo il filone di rame fino a 2.000 m\n• Centro Climatico Predoi: unico in Italia — speleoterapia in galleria a 1,1 km dalla luce del giorno, temperatura costante 8-10°C\n• Indicato per asma, allergie, disturbi respiratori — riconosciuto in Austria, Germania, Slovenia, Repubblica Ceca\n• Motto: 'Io respiro' — aria purissima nel cuore della montagna\n• Museo delle Miniere a Cadipietra (Steinhaus): storia mineraria dall'estrazione al museo\n• La leggenda: un contadino che tornava con un toro scoprì il primo filone di rame quando l'animale scalciò nel terreno luccicante"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L05-01",
-        "start_sec": 15,
-        "end_sec": 45,
-        "duration_sec": 30,
-        "label": "Fine Valle e Soglia delle Vedrette di Ries",
-        "tag": "Soglia Alpina",
-        "highlight_descrizione_visiva": "La telecamera POV riprende il suggestivo parcheggio terminale di Casere, dove la strada carrabile finisce bruscamente lasciando spazio ad ampi manti nevosi vergini e ai primi cartelli del parco naturale.",
-        "perche_tenerlo": "Stabilisce con grande efficacia fisica la collocazione geografica estrema di Casere come soglia d'accesso incontaminata e porta d'ingresso della wilderness alpina.",
-        "confidenza_1_5": 5,
-        "label_it": "Fine Valle e Soglia delle Vedrette di Ries",
-        "tag_it": "Soglia Alpina",
-        "highlight_descrizione_visiva_it": "La telecamera POV riprende il suggestivo parcheggio terminale di Casere, dove la strada carrabile finisce bruscamente lasciando spazio ad ampi manti nevosi vergini e ai primi cartelli del parco naturale.",
-        "perche_tenerlo_it": "Stabilisce con grande efficacia fisica la collocazione geografica estrema di Casere come soglia d'accesso incontaminata e porta d'ingresso della wilderness alpina.",
-        "label_de": "Talende und Schwelle der Rieserferner-Gruppe",
-        "label_en": "Valley End and Rieserferner-Ahrn Threshold",
-        "tag_de": "Geografie & Grenzen",
-        "tag_en": "Geography & Borders",
-        "highlight_descrizione_visiva_de": "Die POV-Kamera filmt den malerischen Endparkplatz in Kasern, wo die befahrbare Straße abrupt endet und weiten, unberührten Schneeflächen sowie den ersten Schildern des Naturparks Platz macht.",
-        "highlight_descrizione_visiva_en": "The POV camera captures the picturesque terminal parking lot in Kasern, where the road abruptly ends, giving way to vast virgin snowfields and the first signs of the nature park.",
-        "perche_tenerlo_de": "Stellt die extreme geografische Lage von Kasern als unberührte Zugangsschwelle und Tor zur alpinen Wildnis physisch sehr wirkungsvoll dar.",
-        "perche_tenerlo_en": "Highly effectively establishes the extreme geographic location of Kasern as an pristine threshold and gateway to the alpine wilderness."
-      },
-      {
-        "segment_id": "L05-02",
-        "start_sec": 75,
-        "end_sec": 105,
-        "duration_sec": 30,
-        "label": "Sonnenloipe – La Pista del Sole ad Alta Affidabilità",
-        "tag": "Innevamento Naturale",
-        "highlight_descrizione_visiva": "Inquadratura ariosa della Sonnenloipe, inondata dal sole d'alta quota, con sciatori che scivolano su una spessa e smagliante coltre di neve interamente naturale.",
-        "perche_tenerlo": "Illustra l'eccezionale garanzia e affidabilità nevosa dovuta all'alta quota (1.600 m slm), posizionando Casere come rifugio climatico naturale perfetto.",
-        "confidenza_1_5": 5,
-        "label_it": "Sonnenloipe – La Pista del Sole ad Alta Affidabilità",
-        "tag_it": "Innevamento Naturale",
-        "highlight_descrizione_visiva_it": "Inquadratura ariosa della Sonnenloipe, inondata dal sole d'alta quota, con sciatori che scivolano su una spessa e smagliante coltre di neve interamente naturale.",
-        "perche_tenerlo_it": "Illustra l'eccezionale garanzia e affidabilità nevosa dovuta all'alta quota (1.600 m slm), posizionando Casere come rifugio climatico naturale perfetto.",
-        "label_de": "Sonnenloipe – Die schneesichere Piste der Sonne",
-        "label_en": "Sonnenloipe – The High-Reliability Sun Trail",
-        "tag_de": "Klima & Schneegarantie",
-        "tag_en": "Climate & Snow Guarantee",
-        "highlight_descrizione_visiva_de": "Weitläufige Aufnahme der Sonnenloipe, die im hochalpinen Sonnenlicht glänzt, während Langläufer sanft über eine dicke, makellose Naturschneedecke gleiten.",
-        "highlight_descrizione_visiva_en": "An airy shot of the Sonnenloipe flooded with high-altitude sunlight, with skiers gliding over a thick, dazzling blanket of entirely natural snow.",
-        "perche_tenerlo_de": "Veranschaulicht die hervorragende Schneegarantie und Zuverlässigkeit aufgrund der Höhenlage (1.600 m ü.d.M.) und positioniert Kasern als perfekten natürlichen Klimazufluchtsort.",
-        "perche_tenerlo_en": "Illustrates the exceptional snow guarantee and reliability due to the high altitude (1,600 m a.s.l.), positioning Kasern as a perfect natural climate sanctuary."
-      },
-      {
-        "segment_id": "L05-03",
-        "start_sec": 155,
-        "end_sec": 185,
-        "duration_sec": 30,
-        "label": "Sguardo sul Centro Visite del Parco Naturale",
-        "tag": "Ambiente Protetto",
-        "highlight_descrizione_visiva": "La ripresa lambisce il moderno e sobrio edificio in legno e vetro del Centro Visite del Parco Naturale Vedrette di Ries-Aurina, perfettamente inserito nell'ambiente innevato.",
-        "perche_tenerlo": "Evidenzia il valore naturalistico di Casere, non semplice località turistica ma polo informativo e di sensibilizzazione ecologica del parco.",
-        "confidenza_1_5": 5,
-        "label_it": "Sguardo sul Centro Visite del Parco Naturale",
-        "tag_it": "Ambiente Protetto",
-        "highlight_descrizione_visiva_it": "La ripresa lambisce il moderno e sobrio edificio in legno e vetro del Centro Visite del Parco Naturale Vedrette di Ries-Aurina, perfettamente inserito nell'ambiente innevato.",
-        "perche_tenerlo_it": "Evidenzia il valore naturalistico di Casere, non semplice località turistica ma polo informativo e di sensibilizzazione ecologica del parco.",
-        "label_de": "Blick auf das Naturparkhaus",
-        "label_en": "A Look at the Nature Park Visitor Centre",
-        "tag_de": "Naturpark & Schutz",
-        "tag_en": "Nature Park & Protection",
-        "highlight_descrizione_visiva_de": "Die Kamera streift das moderne und schlichte Holz- und Glasgebäude des Naturparkhauses Rieserferner-Ahrn, das sich harmonisch in die verschneite Landschaft einfügt.",
-        "highlight_descrizione_visiva_en": "The camera skims past the modern, understated wood and glass building of the Rieserferner-Ahrn Nature Park Visitor Centre, perfectly integrated into the snowy environment.",
-        "perche_tenerlo_de": "Hebt den naturnahen Wert von Kasern hervor – nicht nur als reiner Touristenort, sondern als Informationszentrum und Pol für ökologische Sensibilisierung im Naturpark.",
-        "perche_tenerlo_en": "Highlights the natural value of Kasern, not just as a simple tourist spot but as an information and ecological awareness hub of the park."
-      },
-      {
-        "segment_id": "L05-04",
-        "start_sec": 225,
-        "end_sec": 255,
-        "duration_sec": 30,
-        "label": "Chiesetta di Santo Spirito immersa nella Neve",
-        "tag": "Storia e Spiritualità",
-        "highlight_descrizione_visiva": "Il volo radente della telecamera si avvicina all'incantevole Chiesetta gotica di Santo Spirito del 1455, con il suo inconfondibile campanile slanciato e tetto rosso che spicca nel bianco candido.",
-        "perche_tenerlo": "Rappresenta il simbolo storico e spirituale più antico ed emozionante della valle, richiamando il passaggio dei minatori medievali verso il valico austriaco.",
-        "confidenza_1_5": 5,
-        "label_it": "Chiesetta di Santo Spirito immersa nella Neve",
-        "tag_it": "Storia e Spiritualità",
-        "highlight_descrizione_visiva_it": "Il volo radente della telecamera si avvicina all'incantevole Chiesetta gotica di Santo Spirito del 1455, con il suo inconfondibile campanile slanciato e tetto rosso che spicca nel bianco candido.",
-        "perche_tenerlo_it": "Rappresenta il simbolo storico e spirituale più antico ed emozionante della valle, richiamando il passaggio dei minatori medievali verso il valico austriaco.",
-        "label_de": "Heilig-Geist-Kirche im Schnee",
-        "label_en": "Holy Spirit Chapel immersed in the Snow",
-        "tag_de": "Kultur & Geschichte",
-        "tag_en": "Culture & History",
-        "highlight_descrizione_visiva_de": "Der tiefe Vorbeiflug der Kamera nähert sich der zauberhaften gotischen Heilig-Geist-Kirche von 1455 mit ihrem unverkennbaren, spitzen roten Kirchturm, der sich leuchtend vom strahlenden Weiß abhebt.",
-        "highlight_descrizione_visiva_en": "The low-flying camera approaches the enchanting Gothic Holy Spirit Chapel from 1455, with its unmistakable slender spire and red roof standing out against the pure white.",
-        "perche_tenerlo_de": "Repräsentiert das älteste und emotionalste historische und spirituelle Symbol des Tals und erinnert an den Weg der mittelalterlichen Bergleute über den Tauernpass nach Salzburg.",
-        "perche_tenerlo_en": "Represents the oldest and most emotional historical and spiritual symbol of the valley, recalling the passage of medieval miners towards the Austrian pass."
-      },
-      {
-        "segment_id": "L05-05",
-        "start_sec": 305,
-        "end_sec": 335,
-        "duration_sec": 30,
-        "label": "La Corona dei Ghiacciai del Pizzo Rosso",
-        "tag": "Territorio Estremo",
-        "highlight_descrizione_visiva": "La visuale si eleva maestosa verso i ghiacciai d'alta quota del Pizzo Rosso e del Picco dei Tre Signori, le cui cime svettano aspre e ghiacciate sullo sfondo blu cobalto.",
-        "perche_tenerlo": "Mostra lo spettacolare e aspro ambiente d'alta montagna che circonda la pista di fondo, accentuando il carattere estremo e selvaggio di questa loipe d'alta quota.",
-        "confidenza_1_5": 5,
-        "label_it": "La Corona dei Ghiacciai del Pizzo Rosso",
-        "tag_it": "Territorio Estremo",
-        "highlight_descrizione_visiva_it": "La visuale si eleva maestosa verso i ghiacciai d'alta quota del Pizzo Rosso e del Picco dei Tre Signori, le cui cime svettano aspre e ghiacciate sullo sfondo blu cobalto.",
-        "perche_tenerlo_it": "Mostra lo spettacolare e aspro ambiente d'alta montagna che circonda la pista di fondo, accentuando il carattere estremo e selvaggio di questa loipe d'alta quota.",
-        "label_de": "Die Gletscherkrone des Rötspitzes",
-        "label_en": "The Glacier Crown of Pizzo Rosso",
-        "tag_de": "Gletscherlandschaft",
-        "tag_en": "Glacier Landscape",
-        "highlight_descrizione_visiva_de": "Der Blick erhebt sich majestätisch zu den hochalpinen Gletschern der Rötspitze und des Dreiherrnspitze, deren Gipfel schroff und eisig in den kobaltblauen Himmel ragen.",
-        "highlight_descrizione_visiva_en": "The view rises majestically toward the high-altitude glaciers of Pizzo Rosso and Picco dei Tre Signori, whose peaks tower rugged and icy against the cobalt blue sky.",
-        "perche_tenerlo_de": "Zeigt die spektakuläre und raue Hochgebirgswelt, die die Langlaufloipe umgibt, und betont den extremen und wilden Charakter dieser Höhenloipe.",
-        "perche_tenerlo_en": "Shows the spectacular and rugged high-mountain environment surrounding the cross-country ski trail, emphasizing the extreme and wild character of this high-altitude loipe."
-      },
-      {
-        "segment_id": "L05-06",
-        "start_sec": 385,
-        "end_sec": 415,
-        "duration_sec": 30,
-        "label": "Silenzio Assoluto all'Estremo Nord d'Italia",
-        "tag": "Momento Immersivo",
-        "highlight_descrizione_visiva": "Un'inquadratura ad ampio respiro della pista che scivola solitaria verso l'orizzonte candido delle montagne. Non si avvertono rumori, la luce dorata filtra tra le creste montane in un'atmosfera di pace ancestrale.",
-        "perche_tenerlo": "Offre il momento lirico supremo del video, che cattura con grande purezza visiva il silenzio e la maestosa solitudine di questa soglia di confine alpino.",
-        "confidenza_1_5": 5,
-        "label_it": "Silenzio Assoluto all'Estremo Nord d'Italia",
-        "tag_it": "Momento Immersivo",
-        "highlight_descrizione_visiva_it": "Un'inquadratura ad ampio respiro della pista che scivola solitaria verso l'orizzonte candido delle montagne. Non si avvertono rumori, la luce dorata filtra tra le creste montane in un'atmosfera di pace ancestrale.",
-        "perche_tenerlo_it": "Offre il momento lirico supremo del video, che cattura con grande purezza visiva il silenzio e la maestosa solitudine di questa soglia di confine alpino.",
-        "label_de": "Absolute Stille am nördlichsten Punkt Italiens",
-        "label_en": "Absolute Silence at Italy's Extreme North",
-        "tag_de": "Poesie & Stille",
-        "tag_en": "Poetry & Silence",
-        "highlight_descrizione_visiva_de": "Eine weite Aufnahme der Loipe, die einsam dem weißen Horizont der Berge entgegenführt. Es sind keine Geräusche zu hören; das goldene Licht filtert durch die Bergkämme in einer Atmosphäre des Friedens.",
-        "highlight_descrizione_visiva_en": "A wide-angle shot of the trail sliding lonely toward the snow-white mountain horizon. No sounds are heard, and the golden light filters through the mountain ridges in an atmosphere of ancestral peace.",
-        "perche_tenerlo_de": "Bietet den ultimativen lyrischen Moment des Videos, der die Stille und die majestätische Einsamkeit dieses alpinen Grenzgebiets mit großer visueller Reinheit einfängt.",
-        "perche_tenerlo_en": "Offers the supreme lyrical moment of the video, capturing with great visual purity the silence and majestic solitude of this alpine border threshold."
-      }
-    ],
-    "name_it": "Ahrntal / Valle Aurina – Kasern-Casere",
-    "name_de": "Ahrntal / Valle Aurina – Kasern-Casere",
-    "name_en": "Ahrntal / Valle Aurina – Kasern-Casere",
-    "description_it": "STRADA B — Un viaggio nel punto più settentrionale d'Italia, a 1.600 m slm. Casere è la soglia dove finisce la strada e inizia la wilderness alpina: un tracciato ad altissima affidabilità nevosa naturale dominato dai ghiacciai del Pizzo Rosso, ricco di una storia millenaria di minatori, pellegrini e cura respiratoria nel cuore della montagna.",
-    "description_de": "STRADA B — Un viaggio nel punto più settentrionale d'Italia, a 1.600 m slm. Casere è la soglia dove finisce la strada e inizia la wilderness alpina: un tracciato ad altissima affidabilità nevosa naturale dominato dai ghiacciai del Pizzo Rosso, ricco di una storia millenaria di minatori, pellegrini e cura respiratoria nel cuore della montagna.",
-    "description_en": "STRADA B — Un viaggio nel punto più settentrionale d'Italia, a 1.600 m slm. Casere è la soglia dove finisce la strada e inizia la wilderness alpina: un tracciato ad altissima affidabilità nevosa naturale dominato dai ghiacciai del Pizzo Rosso, ricco di una storia millenaria di minatori, pellegrini e cura respiratoria nel cuore della montagna.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/ahrntal-kasern-casere.gpx"
-    ]
-  },
-  {
-    "id": "seiser-gardena",
-    "prefix": "L08",
-    "name": "Seiser Alm / Val Gardena – Monte Pana / Collegamento",
-    "subName": "Centro Fondo Monte Pana → Palusc → Alpe di Siusi",
-    "videoId": "0Uu6kiFGC8E",
-    "durationText": "09:09 (549s)",
-    "videoTitle": "DolomitiNordicSki AlpeDiSiusi Seiser Alm Wolfsbühl",
-    "description": "STRADA B — Un viaggio nel punto di contatto tra due leggendari territori del fondo: l'Alpe di Siusi, l'altopiano più grande d'Europa, e la Val Gardena / Gherdëina con la sua cultura ladina millenaria. Il Prato Palusc con vista monumentale sul Sassolungo rappresenta il cuore panoramico di questo tracciato, che penetra nei boschi colpiti dalla Tempesta Vaia del 2018 per raccontare la rigenerazione forestale e la straordinaria sapienza artistica della scultura lignea gardenese.",
-    "pisteText": "Centro Fondo Monte Pana: Mont Dessot (2,5 km), Palusc (5,2 km), Vedl Verzon (3,3 km), La Buja (6,7 km), Val Scura (7,5 km) e il tecnico Collegamento per l'Alpe di Siusi (8 km)",
-    "openingGuarantee": "Monte Pana aperto da dicembre, neve garantita a 1.600-1.800 m. 30 km per tutti i livelli. Collegamento diretto all'Alpe di Siusi (80 km). Seggiovia da Santa Cristina.",
-    "scenicDetails": "Direttamente sotto il Sassolungo, Dolomiti UNESCO. Il Prato Palusc: balcone naturale sulle Dolomiti più iconiche. Cucitura tra Val Gardena ladina e Alpe di Siusi. Il bosco porta i segni di Vaia — e la risposta creativa della cultura gardenese. La Saslong e i Mondiali 1970 sullo stesso versante.",
-    "workNotes": "STRADA B con accento climatico Vaia. L08-02 (Palusc) è il segmento più importante: frame preciso per hotspot 360°. Struttura a 2 livelli in tutti gli hotspot: livello_1 = testo breve visibile (3-4 punti) approfondimento = dettagli per chi vuole sapere di più. 6 hotspot: centro fondo, Palusc 360°, Vaia+collegamento, cultura ladina/Gherdëina, scultura lignea, Saslong 1970. Connessione narrativa: Monte Pana è la cerniera — il prossimo video (Wolfsbühl) è l'altopiano aperto.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H08-01",
-        "name": "Centro Fondo Monte Pana",
-        "trigger_sec": 15,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• 30+ km di piste per tutti i livelli\n• Dal blu panoramico alla nera tecnica\n• Noleggio, scuola sci, spogliatoi riscaldati\n• Raggiungibile con seggiovia da S. Cristina\n\n[APPROFONDIMENTO]\n• Piste dettagliate: 🔵 Mont Dessot (2,5 km), 🔵 Palusc (5,2 km), 🔴 Vedl Verzon (3,3 km), 🔴 La Buja (6,7 km), ⚫ Val Scura (7,5 km), ⚫ Collegamento Alpe di Siusi (8 km)\n• Servizi: PanaStua ticket, cucina tè, stufa a legna, 2 trampolini salto per sci club, collina bambini\n• Due notti a stagione: piste aperte gratis al tramonto\n• Area DNS 09 (Monte Pana + Alpe di Siusi)",
-        "name_it": "Centro Fondo Monte Pana",
-        "infoText_it": "• 30+ km di piste per tutti i livelli\n• Dal blu panoramico alla nera tecnica\n• Noleggio, scuola sci, spogliatoi riscaldati\n• Raggiungibile con seggiovia da S. Cristina\n\n[APPROFONDIMENTO]\n• Piste dettagliate: 🔵 Mont Dessot (2,5 km), 🔵 Palusc (5,2 km), 🔴 Vedl Verzon (3,3 km), 🔴 La Buja (6,7 km), ⚫ Val Scura (7,5 km), ⚫ Collegamento Alpe di Siusi (8 km)\n• Servizi: PanaStua ticket, cucina tè, stufa a legna, 2 trampolini salto per sci club, collina bambini\n• Due notti a stagione: piste aperte gratis al tramonto\n• Area DNS 09 (Monte Pana + Alpe di Siusi)",
-        "name_de": "Centro Fondo Monte Pana",
-        "name_en": "Centro Fondo Monte Pana",
-        "infoText_de": "• 30+ km di piste per tutti i livelli\n• Dal blu panoramico alla nera tecnica\n• Noleggio, scuola sci, spogliatoi riscaldati\n• Raggiungibile con seggiovia da S. Cristina\n\n[APPROFONDIMENTO]\n• Piste dettagliate: 🔵 Mont Dessot (2,5 km), 🔵 Palusc (5,2 km), 🔴 Vedl Verzon (3,3 km), 🔴 La Buja (6,7 km), ⚫ Val Scura (7,5 km), ⚫ Collegamento Alpe di Siusi (8 km)\n• Servizi: PanaStua ticket, cucina tè, stufa a legna, 2 trampolini salto per sci club, collina bambini\n• Due notti a stagione: piste aperte gratis al tramonto\n• Area DNS 09 (Monte Pana + Alpe di Siusi)",
-        "infoText_en": "• 30+ km di piste per tutti i livelli\n• Dal blu panoramico alla nera tecnica\n• Noleggio, scuola sci, spogliatoi riscaldati\n• Raggiungibile con seggiovia da S. Cristina\n\n[APPROFONDIMENTO]\n• Piste dettagliate: 🔵 Mont Dessot (2,5 km), 🔵 Palusc (5,2 km), 🔴 Vedl Verzon (3,3 km), 🔴 La Buja (6,7 km), ⚫ Val Scura (7,5 km), ⚫ Collegamento Alpe di Siusi (8 km)\n• Servizi: PanaStua ticket, cucina tè, stufa a legna, 2 trampolini salto per sci club, collina bambini\n• Due notti a stagione: piste aperte gratis al tramonto\n• Area DNS 09 (Monte Pana + Alpe di Siusi)"
-      },
-      {
-        "id": "H08-02",
-        "name": "Prato Palusc & Sassolungo – HOTSPOT 360°",
-        "trigger_sec": 120,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Vista frontale sul Gruppo del Sassolungo (3.181 m)\n• Pista più panoramica: larga, ondulata, aperta\n• Dolomiti Patrimonio UNESCO dal 2009\n• Il balcone naturale della Val Gardena\n\n[APPROFONDIMENTO]\n• Palusc: 5,2 km, blu, 191 m dislivello, ideale per amatori\n• Vista su Sassolungo (3.181 m) e Sassopiatto (2.964 m)\n• La Saslong (Coppa del Mondo) scende sullo stesso versante a est — fondo e sci alpino d'élite condividono la stessa montagna",
-        "name_it": "Prato Palusc & Sassolungo – HOTSPOT 360°",
-        "infoText_it": "• Vista frontale sul Gruppo del Sassolungo (3.181 m)\n• Pista più panoramica: larga, ondulata, aperta\n• Dolomiti Patrimonio UNESCO dal 2009\n• Il balcone naturale della Val Gardena\n\n[APPROFONDIMENTO]\n• Palusc: 5,2 km, blu, 191 m dislivello, ideale per amatori\n• Vista su Sassolungo (3.181 m) e Sassopiatto (2.964 m)\n• La Saslong (Coppa del Mondo) scende sullo stesso versante a est — fondo e sci alpino d'élite condividono la stessa montagna",
-        "name_de": "Prato Palusc & Sassolungo – HOTSPOT 360°",
-        "name_en": "Prato Palusc & Sassolungo – HOTSPOT 360°",
-        "infoText_de": "• Vista frontale sul Gruppo del Sassolungo (3.181 m)\n• Pista più panoramica: larga, ondulata, aperta\n• Dolomiti Patrimonio UNESCO dal 2009\n• Il balcone naturale della Val Gardena\n\n[APPROFONDIMENTO]\n• Palusc: 5,2 km, blu, 191 m dislivello, ideale per amatori\n• Vista su Sassolungo (3.181 m) e Sassopiatto (2.964 m)\n• La Saslong (Coppa del Mondo) scende sullo stesso versante a est — fondo e sci alpino d'élite condividono la stessa montagna",
-        "infoText_en": "• Vista frontale sul Gruppo del Sassolungo (3.181 m)\n• Pista più panoramica: larga, ondulata, aperta\n• Dolomiti Patrimonio UNESCO dal 2009\n• Il balcone naturale della Val Gardena\n\n[APPROFONDIMENTO]\n• Palusc: 5,2 km, blu, 191 m dislivello, ideale per amatori\n• Vista su Sassolungo (3.181 m) e Sassopiatto (2.964 m)\n• La Saslong (Coppa del Mondo) scende sullo stesso versante a est — fondo e sci alpino d'élite condividono la stessa montagna"
-      },
-      {
-        "id": "H08-03",
-        "name": "Collegamento Alpe di Siusi & Tempesta Vaia",
-        "trigger_sec": 210,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• 8 km nera attraverso la Val Jender: solo esperti\n• Ottobre 2018: Tempesta Vaia ha abbattuto 14 milioni di alberi nelle Dolomiti\n• Il bosco che vedi si sta rigenerando\n• Risposta gardenese: il legno Vaia diventa scultura\n\n[APPROFONDIMENTO]\n• Pista tecnica e stretta: salite e discese sostenute, non adatta a principianti. In alternativa: bus\n• Vaia 2018: raffiche a 200 km/h, 42.500 ettari colpiti, danni per 3 miliardi di euro\n• In Alto Adige: 4.140 ettari colpiti, 95% del legname recuperato nelle aree accessibili\n• Causa strutturale: monocolture di abete rosso con radici superficiali — il bosco misto resiste meglio\n• Biodiversità forestale = resilienza climatica\n• Risposta gardenese: legno Vaia per filiera locale e arte (scultori trasformano gli alberi in sculture)",
-        "name_it": "Collegamento Alpe di Siusi & Tempesta Vaia",
-        "infoText_it": "• 8 km nera attraverso la Val Jender: solo esperti\n• Ottobre 2018: Tempesta Vaia ha abbattuto 14 milioni di alberi nelle Dolomiti\n• Il bosco che vedi si sta rigenerando\n• Risposta gardenese: il legno Vaia diventa scultura\n\n[APPROFONDIMENTO]\n• Pista tecnica e stretta: salite e discese sostenute, non adatta a principianti. In alternativa: bus\n• Vaia 2018: raffiche a 200 km/h, 42.500 ettari colpiti, danni per 3 miliardi di euro\n• In Alto Adige: 4.140 ettari colpiti, 95% del legname recuperato nelle aree accessibili\n• Causa strutturale: monocolture di abete rosso con radici superficiali — il bosco misto resiste meglio\n• Biodiversità forestale = resilienza climatica\n• Risposta gardenese: legno Vaia per filiera locale e arte (scultori trasformano gli alberi in sculture)",
-        "name_de": "Collegamento Alpe di Siusi & Tempesta Vaia",
-        "name_en": "Collegamento Alpe di Siusi & Tempesta Vaia",
-        "infoText_de": "• 8 km nera attraverso la Val Jender: solo esperti\n• Ottobre 2018: Tempesta Vaia ha abbattuto 14 milioni di alberi nelle Dolomiti\n• Il bosco che vedi si sta rigenerando\n• Risposta gardenese: il legno Vaia diventa scultura\n\n[APPROFONDIMENTO]\n• Pista tecnica e stretta: salite e discese sostenute, non adatta a principianti. In alternativa: bus\n• Vaia 2018: raffiche a 200 km/h, 42.500 ettari colpiti, danni per 3 miliardi di euro\n• In Alto Adige: 4.140 ettari colpiti, 95% del legname recuperato nelle aree accessibili\n• Causa strutturale: monocolture di abete rosso con radici superficiali — il bosco misto resiste meglio\n• Biodiversità forestale = resilienza climatica\n• Risposta gardenese: legno Vaia per filiera locale e arte (scultori trasformano gli alberi in sculture)",
-        "infoText_en": "• 8 km nera attraverso la Val Jender: solo esperti\n• Ottobre 2018: Tempesta Vaia ha abbattuto 14 milioni di alberi nelle Dolomiti\n• Il bosco che vedi si sta rigenerando\n• Risposta gardenese: il legno Vaia diventa scultura\n\n[APPROFONDIMENTO]\n• Pista tecnica e stretta: salite e discese sostenute, non adatta a principianti. In alternativa: bus\n• Vaia 2018: raffiche a 200 km/h, 42.500 ettari colpiti, danni per 3 miliardi di euro\n• In Alto Adige: 4.140 ettari colpiti, 95% del legname recuperato nelle aree accessibili\n• Causa strutturale: monocolture di abete rosso con radici superficiali — il bosco misto resiste meglio\n• Biodiversità forestale = resilienza climatica\n• Risposta gardenese: legno Vaia per filiera locale e arte (scultori trasformano gli alberi in sculture)"
-      },
-      {
-        "id": "H08-04",
-        "name": "Gherdëina – la lingua più antica delle Alpi",
-        "trigger_sec": 310,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Il ladino è la lingua più antica delle Alpi\n• Parlato in Val Gardena da oltre 8 secoli\n• Tre lingue su ogni cartello: ladino, tedesco, italiano\n• Non è folklore: è vita quotidiana\n\n[APPROFONDIMENTO]\n• Il ladino nasce dalla fusione del latino volgare con parlate alpine preromane — attestato già nel X secolo (993 d.C.)\n• Terza lingua ufficiale in Alto Adige: obbligatoria nelle scuole, TV (RAI Ladina), radio, giornali, teatro\n• Val Gardena in ladino = Gherdëina; Santa Cristina = Sankte Cristin; Saslong = Saslonch\n• La Meridiana di Simon Moroder sul Monte Pana: opera d'arte pubblica contemporanea di un artista ladino",
-        "name_it": "Gherdëina – la lingua più antica delle Alpi",
-        "infoText_it": "• Il ladino è la lingua più antica delle Alpi\n• Parlato in Val Gardena da oltre 8 secoli\n• Tre lingue su ogni cartello: ladino, tedesco, italiano\n• Non è folklore: è vita quotidiana\n\n[APPROFONDIMENTO]\n• Il ladino nasce dalla fusione del latino volgare con parlate alpine preromane — attestato già nel X secolo (993 d.C.)\n• Terza lingua ufficiale in Alto Adige: obbligatoria nelle scuole, TV (RAI Ladina), radio, giornali, teatro\n• Val Gardena in ladino = Gherdëina; Santa Cristina = Sankte Cristin; Saslong = Saslonch\n• La Meridiana di Simon Moroder sul Monte Pana: opera d'arte pubblica contemporanea di un artista ladino",
-        "name_de": "Gherdëina – la lingua più antica delle Alpi",
-        "name_en": "Gherdëina – la lingua più antica delle Alpi",
-        "infoText_de": "• Il ladino è la lingua più antica delle Alpi\n• Parlato in Val Gardena da oltre 8 secoli\n• Tre lingue su ogni cartello: ladino, tedesco, italiano\n• Non è folklore: è vita quotidiana\n\n[APPROFONDIMENTO]\n• Il ladino nasce dalla fusione del latino volgare con parlate alpine preromane — attestato già nel X secolo (993 d.C.)\n• Terza lingua ufficiale in Alto Adige: obbligatoria nelle scuole, TV (RAI Ladina), radio, giornali, teatro\n• Val Gardena in ladino = Gherdëina; Santa Cristina = Sankte Cristin; Saslong = Saslonch\n• La Meridiana di Simon Moroder sul Monte Pana: opera d'arte pubblica contemporanea di un artista ladino",
-        "infoText_en": "• Il ladino è la lingua più antica delle Alpi\n• Parlato in Val Gardena da oltre 8 secoli\n• Tre lingue su ogni cartello: ladino, tedesco, italiano\n• Non è folklore: è vita quotidiana\n\n[APPROFONDIMENTO]\n• Il ladino nasce dalla fusione del latino volgare con parlate alpine preromane — attestato già nel X secolo (993 d.C.)\n• Terza lingua ufficiale in Alto Adige: obbligatoria nelle scuole, TV (RAI Ladina), radio, giornali, teatro\n• Val Gardena in ladino = Gherdëina; Santa Cristina = Sankte Cristin; Saslong = Saslonch\n• La Meridiana di Simon Moroder sul Monte Pana: opera d'arte pubblica contemporanea di un artista ladino"
-      },
-      {
-        "id": "H08-05",
-        "name": "Scultura lignea – 400 anni di arte dal cirmolo",
-        "trigger_sec": 410,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Dal XVII secolo: il legno di cirmolo diventa arte\n• Sculture sacre esportate in tutto il mondo\n• Oggi: marchio di tutela, liceo artistico, UNIKA\n• Il legno Vaia 2018 = nuova materia prima\n\n[APPROFONDIMENTO]\n• Nata come attività invernale nei masi gardenesi per via della scarsa fertilità dei terreni\n• Già nel 1700 si contavano 50 scultori nella valle; famose in tutto il mondo le Dutch Dolls (bambole snodabili)\n• Marchio di tutela per sculture a mano introdotto nel 1969; Liceo artistico a Ortisei attivo dal 1872\n• Premio Saslong Trophy: busto del vincitore scolpito in legno 3D",
-        "name_it": "Scultura lignea – 400 anni di arte dal cirmolo",
-        "infoText_it": "• Dal XVII secolo: il legno di cirmolo diventa arte\n• Sculture sacre esportate in tutto il mondo\n• Oggi: marchio di tutela, liceo artistico, UNIKA\n• Il legno Vaia 2018 = nuova materia prima\n\n[APPROFONDIMENTO]\n• Nata come attività invernale nei masi gardenesi per via della scarsa fertilità dei terreni\n• Già nel 1700 si contavano 50 scultori nella valle; famose in tutto il mondo le Dutch Dolls (bambole snodabili)\n• Marchio di tutela per sculture a mano introdotto nel 1969; Liceo artistico a Ortisei attivo dal 1872\n• Premio Saslong Trophy: busto del vincitore scolpito in legno 3D",
-        "name_de": "Scultura lignea – 400 anni di arte dal cirmolo",
-        "name_en": "Scultura lignea – 400 anni di arte dal cirmolo",
-        "infoText_de": "• Dal XVII secolo: il legno di cirmolo diventa arte\n• Sculture sacre esportate in tutto il mondo\n• Oggi: marchio di tutela, liceo artistico, UNIKA\n• Il legno Vaia 2018 = nuova materia prima\n\n[APPROFONDIMENTO]\n• Nata come attività invernale nei masi gardenesi per via della scarsa fertilità dei terreni\n• Già nel 1700 si contavano 50 scultori nella valle; famose in tutto il mondo le Dutch Dolls (bambole snodabili)\n• Marchio di tutela per sculture a mano introdotto nel 1969; Liceo artistico a Ortisei attivo dal 1872\n• Premio Saslong Trophy: busto del vincitore scolpito in legno 3D",
-        "infoText_en": "• Dal XVII secolo: il legno di cirmolo diventa arte\n• Sculture sacre esportate in tutto il mondo\n• Oggi: marchio di tutela, liceo artistico, UNIKA\n• Il legno Vaia 2018 = nuova materia prima\n\n[APPROFONDIMENTO]\n• Nata come attività invernale nei masi gardenesi per via della scarsa fertilità dei terreni\n• Già nel 1700 si contavano 50 scultori nella valle; famose in tutto il mondo le Dutch Dolls (bambole snodabili)\n• Marchio di tutela per sculture a mano introdotto nel 1969; Liceo artistico a Ortisei attivo dal 1872\n• Premio Saslong Trophy: busto del vincitore scolpito in legno 3D"
-      },
-      {
-        "id": "H08-06",
-        "name": "Saslong & Mondiali 1970",
-        "trigger_sec": 490,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Prima gara Coppa del Mondo: 14 febbraio 1969\n• Mondiali sci alpino 1970: la Val Gardena entra nell'orbita internazionale dello sport\n• Le Gobbe del Cammello: salto fino a 80 metri\n• Dal Monte Pana vedi la stessa montagna\n\n[APPROFONDIMENTO]\n• Saslong: costruita nel 1968, primo mondiale in Italia fuori da Cortina d'Ampezzo\n• Lunghezza 3.750 m, dislivello 830 m, partenza a 2.249 m slm\n• Effetto Mondiali: turismo raddoppiato, strutture rinnovate, Val Gardena diventa meta internazionale\n• Vincitori storici: Franz Klammer (4 vittorie), Kristian Ghedina (4), Aksel Lund Svindal (5), Aleksander Aamodt Kilde (5)",
-        "name_it": "Saslong & Mondiali 1970",
-        "infoText_it": "• Prima gara Coppa del Mondo: 14 febbraio 1969\n• Mondiali sci alpino 1970: la Val Gardena entra nell'orbita internazionale dello sport\n• Le Gobbe del Cammello: salto fino a 80 metri\n• Dal Monte Pana vedi la stessa montagna\n\n[APPROFONDIMENTO]\n• Saslong: costruita nel 1968, primo mondiale in Italia fuori da Cortina d'Ampezzo\n• Lunghezza 3.750 m, dislivello 830 m, partenza a 2.249 m slm\n• Effetto Mondiali: turismo raddoppiato, strutture rinnovate, Val Gardena diventa meta internazionale\n• Vincitori storici: Franz Klammer (4 vittorie), Kristian Ghedina (4), Aksel Lund Svindal (5), Aleksander Aamodt Kilde (5)",
-        "name_de": "Saslong & Mondiali 1970",
-        "name_en": "Saslong & Mondiali 1970",
-        "infoText_de": "• Prima gara Coppa del Mondo: 14 febbraio 1969\n• Mondiali sci alpino 1970: la Val Gardena entra nell'orbita internazionale dello sport\n• Le Gobbe del Cammello: salto fino a 80 metri\n• Dal Monte Pana vedi la stessa montagna\n\n[APPROFONDIMENTO]\n• Saslong: costruita nel 1968, primo mondiale in Italia fuori da Cortina d'Ampezzo\n• Lunghezza 3.750 m, dislivello 830 m, partenza a 2.249 m slm\n• Effetto Mondiali: turismo raddoppiato, strutture rinnovate, Val Gardena diventa meta internazionale\n• Vincitori storici: Franz Klammer (4 vittorie), Kristian Ghedina (4), Aksel Lund Svindal (5), Aleksander Aamodt Kilde (5)",
-        "infoText_en": "• Prima gara Coppa del Mondo: 14 febbraio 1969\n• Mondiali sci alpino 1970: la Val Gardena entra nell'orbita internazionale dello sport\n• Le Gobbe del Cammello: salto fino a 80 metri\n• Dal Monte Pana vedi la stessa montagna\n\n[APPROFONDIMENTO]\n• Saslong: costruita nel 1968, primo mondiale in Italia fuori da Cortina d'Ampezzo\n• Lunghezza 3.750 m, dislivello 830 m, partenza a 2.249 m slm\n• Effetto Mondiali: turismo raddoppiato, strutture rinnovate, Val Gardena diventa meta internazionale\n• Vincitori storici: Franz Klammer (4 vittorie), Kristian Ghedina (4), Aksel Lund Svindal (5), Aleksander Aamodt Kilde (5)"
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L08-01",
-        "start_sec": 15,
-        "end_sec": 45,
-        "duration_sec": 30,
-        "label": "Centro Fondo Monte Pana e Servizi",
-        "tag": "Centro Fondo / Infrastruttura",
-        "highlight_descrizione_visiva": "Inquadratura POV dello stadio di partenza, dove sono visibili le moderne strutture del centro fondo, l'ufficio ticket PanaStua, l'area noleggio e la collina dedicata all'apprendimento dei bambini.",
-        "perche_tenerlo": "Mostra l'eccellenza infrastrutturale del centro d'ingresso e l'ampia gamma di servizi disponibili direttamente sulla pista.",
-        "confidenza_1_5": 5,
-        "label_it": "Centro Fondo Monte Pana e Servizi",
-        "tag_it": "Centro Fondo / Infrastruttura",
-        "highlight_descrizione_visiva_it": "Inquadratura POV dello stadio di partenza, dove sono visibili le moderne strutture del centro fondo, l'ufficio ticket PanaStua, l'area noleggio e la collina dedicata all'apprendimento dei bambini.",
-        "perche_tenerlo_it": "Mostra l'eccellenza infrastrutturale del centro d'ingresso e l'ampia gamma di servizi disponibili direttamente sulla pista.",
-        "label_de": "Langlaufzentrum Monte Pana und Dienstleistungen",
-        "label_en": "Monte Pana Cross-Country Centre and Services",
-        "tag_de": "Infrastruktur",
-        "tag_en": "Infrastructure",
-        "highlight_descrizione_visiva_de": "POV-Aufnahme des Startbereichs mit den modernen Einrichtungen des Langlaufzentrums, dem Ticketbüro PanaStua, dem Verleihbereich und dem Kinderland.",
-        "highlight_descrizione_visiva_en": "POV shot of the starting area, showing the modern facilities of the cross-country centre, the PanaStua ticket office, the rental area, and the children's learning hill.",
-        "perche_tenerlo_de": "Zeigt die hervorragende Infrastruktur des Einstiegszentrums und die breite Palette von Dienstleistungen, die direkt an der Loipe zur Verfügung stehen.",
-        "perche_tenerlo_en": "Shows the infrastructural excellence of the entry hub and the wide range of services available directly on the trail."
-      },
-      {
-        "segment_id": "L08-02",
-        "start_sec": 110,
-        "end_sec": 140,
-        "duration_sec": 30,
-        "label": "Prato Palusc e Vista sul Sassolungo",
-        "tag": "Pista Palusc / Vista Sassolungo",
-        "highlight_descrizione_visiva": "La pista si apre maestosamente sull'ampio Prato Palusc. L'inquadratura ravvicinata mette in mostra una pista larga e ondulata, dominata dall'imponente profilo innevato del Sassolungo.",
-        "perche_tenerlo": "Cattura il momento visivamente più iconico e spettacolare dell'intero percorso, ideale come hotspot 360° per il virtual tour.",
-        "confidenza_1_5": 5,
-        "label_it": "Prato Palusc e Vista sul Sassolungo",
-        "tag_it": "Pista Palusc / Vista Sassolungo",
-        "highlight_descrizione_visiva_it": "La pista si apre maestosamente sull'ampio Prato Palusc. L'inquadratura ravvicinata mette in mostra una pista larga e ondulata, dominata dall'imponente profilo innevato del Sassolungo.",
-        "perche_tenerlo_it": "Cattura il momento visivamente più iconico e spettacolare dell'intero percorso, ideale come hotspot 360° per il virtual tour.",
-        "label_de": "Palusc-Wiese und Blick auf den Langkofel",
-        "label_en": "Palusc Meadow and Sassolungo View",
-        "tag_de": "Landschaftspanorama",
-        "tag_en": "Scenic Panorama",
-        "highlight_descrizione_visiva_de": "Die Loipe öffnet sich majestätisch auf der weiten Palusc-Wiese. Die Nahaufnahme zeigt eine breite, wellige Loipe, die vom imposanten, schneebedeckten Profil des Langkofels dominiert wird.",
-        "highlight_descrizione_visiva_en": "The trail opens majestically onto the vast Palusc Meadow. The close-up shot highlights a wide, undulating trail dominated by the imposing snowy profile of the Sassolungo.",
-        "perche_tenerlo_de": "Fängt den visuell ikonischsten und spektakulärsten Moment der gesamten Strecke ein – ideal als 360°-Hotspot für die virtuelle Tour.",
-        "perche_tenerlo_en": "Captures the most visually iconic and spectacular moment of the entire route, ideal as a 360° hotspot for the virtual tour."
-      },
-      {
-        "segment_id": "L08-03",
-        "start_sec": 210,
-        "end_sec": 240,
-        "duration_sec": 30,
-        "label": "Tratto nel Bosco e Segni di Tempesta Vaia",
-        "tag": "Bosco Collegamento / Rigenerazione",
-        "highlight_descrizione_visiva": "Percorso stretto e tecnico nel bosco di collegamento verso l'Alpe di Siusi, caratterizzato da radure con giovani alberi in crescita, che testimoniano la rigenerazione forestale post-Vaia.",
-        "perche_tenerlo": "Evidenzia la biodiversità forestale e la resilienza del territorio di fronte agli eventi climatici estremi come la Tempesta Vaia del 2018.",
-        "confidenza_1_5": 5,
-        "label_it": "Tratto nel Bosco e Segni di Tempesta Vaia",
-        "tag_it": "Bosco Collegamento / Rigenerazione",
-        "highlight_descrizione_visiva_it": "Percorso stretto e tecnico nel bosco di collegamento verso l'Alpe di Siusi, caratterizzato da radure con giovani alberi in crescita, che testimoniano la rigenerazione forestale post-Vaia.",
-        "perche_tenerlo_it": "Evidenzia la biodiversità forestale e la resilienza del territorio di fronte agli eventi climatici estremi come la Tempesta Vaia del 2018.",
-        "label_de": "Waldabschnitt und Spuren des Vaia-Sturms",
-        "label_en": "Forest Trail and Signs of Vaia Storm",
-        "tag_de": "Resilienz & Natur",
-        "tag_en": "Resilience & Nature",
-        "highlight_descrizione_visiva_de": "Enger und technischer Loipenabschnitt im Verbindungswald zur Seiser Alm, geprägt von Lichtungen mit nachwachsenden Jungbäumen, die von der Waldregeneration nach dem Vaia-Sturm zeugen.",
-        "highlight_descrizione_visiva_en": "Narrow and technical forest section connecting to the Alpe di Siusi, characterized by clearings with growing young trees, witnessing the post-Vaia forest regeneration.",
-        "perche_tenerlo_de": "Hebt die forstliche Artenvielfalt und die Widerstandsfähigkeit des Territoriums gegenüber extremen Wetterereignissen wie dem Vaia-Sturm von 2018 hervor.",
-        "perche_tenerlo_en": "Highlights forest biodiversity and the resilience of the territory in the face of extreme weather events such as the Vaia Storm of 2018."
-      },
-      {
-        "segment_id": "L08-04",
-        "start_sec": 310,
-        "end_sec": 340,
-        "duration_sec": 30,
-        "label": "Masi Tradizionali e Architettura Gardenese",
-        "tag": "Cultura Ladina / Paesaggio Abitato",
-        "highlight_descrizione_visiva": "Passaggio suggestivo accanto a storici masi in legno e cappelle votive montane, incorniciati da cartelli trilingui che simboleggiano l'identità ladina della Val Gardena.",
-        "perche_tenerlo": "Sottolinea l'identità culturale gardenese (Gherdëina) come comunità viva e integrata armonicamente con l'ambiente alpino.",
-        "confidenza_1_5": 5,
-        "label_it": "Masi Tradizionali e Architettura Gardenese",
-        "tag_it": "Cultura Ladina / Paesaggio Abitato",
-        "highlight_descrizione_visiva_it": "Passaggio suggestivo accanto a storici masi in legno e cappelle votive montane, incorniciati da cartelli trilingui che simboleggiano l'identità ladina della Val Gardena.",
-        "perche_tenerlo_it": "Sottolinea l'identità culturale gardenese (Gherdëina) come comunità viva e integrata armonicamente con l'ambiente alpino.",
-        "label_de": "Traditionelle Höfe und Grödner Architektur",
-        "label_en": "Traditional Alpine Barns and Gardena Architecture",
-        "tag_de": "Kulturidentität",
-        "tag_en": "Cultural Identity",
-        "highlight_descrizione_visiva_de": "Malerische Passage vorbei an historischen Holzhöfen und Votivkapellen, umrahmt von dreisprachigen Schildern, die die ladinische Identität von Gröden symbolisieren.",
-        "highlight_descrizione_visiva_en": "Enchanting passage next to historic wooden alpine barns and votive chapels, framed by trilingual signs symbolizing the Ladin identity of Val Gardena.",
-        "perche_tenerlo_de": "Unterstreicht die Grödner Kulturidentität (Gherdëina) als lebendige Gemeinschaft, die harmonisch in die alpine Umwelt integriert ist.",
-        "perche_tenerlo_en": "Emphasizes the Gardenese cultural identity (Gherdëina) as a living community harmoniously integrated with the alpine environment."
-      },
-      {
-        "segment_id": "L08-05",
-        "start_sec": 410,
-        "end_sec": 440,
-        "duration_sec": 30,
-        "label": "Il Versante del Ciampinoi e la Saslong",
-        "tag": "Pista Saslong / Sci Alpino Mondiale",
-        "highlight_descrizione_visiva": "La ripresa POV punta verso il versante del Ciampinoi a est, svelando le pendenze della mitica pista Saslong, teatro dei Mondiali 1970 e della Coppa del Mondo di sci alpino.",
-        "perche_tenerlo": "Unisce la narrativa dello sci di fondo con l'epopea dello sci alpino d'élite sulla medesima montagna.",
-        "confidenza_1_5": 5,
-        "label_it": "Il Versante del Ciampinoi e la Saslong",
-        "tag_it": "Pista Saslong / Sci Alpino Mondiale",
-        "highlight_descrizione_visiva_it": "La ripresa POV punta verso il versante del Ciampinoi a est, svelando le pendenze della mitica pista Saslong, teatro dei Mondiali 1970 e della Coppa del Mondo di sci alpino.",
-        "perche_tenerlo_it": "Unisce la narrativa dello sci di fondo con l'epopea dello sci alpino d'élite sulla medesima montagna.",
-        "label_de": "Der Ciampinoi-Hang und die Saslong",
-        "label_en": "The Ciampinoi Slope and Saslong Piste",
-        "tag_de": "Ski-Legenden",
-        "tag_en": "Ski Legends",
-        "highlight_descrizione_visiva_de": "Die POV-Aufnahme richtet sich nach Osten auf den Ciampinoi-Hang und enthüllt die Steigungen der legendären Saslong-Piste, Austragungsort der Weltmeisterschaft 1970 und des alpinen Skiweltcups.",
-        "highlight_descrizione_visiva_en": "The POV shot points towards the Ciampinoi slope to the east, revealing the steep gradients of the legendary Saslong track, host of the 1970 World Championships and Alpine Ski World Cup.",
-        "perche_tenerlo_de": "Verbindet die Erzählung des Langlaufs mit dem Mythos des alpinen Skisports der Elite auf demselben Berg.",
-        "perche_tenerlo_en": "Blends the narrative of cross-country skiing with the epic of elite alpine skiing on the very same mountain."
-      },
-      {
-        "segment_id": "L08-06",
-        "start_sec": 490,
-        "end_sec": 520,
-        "duration_sec": 30,
-        "label": "Panorama Apice sulle Dolomiti UNESCO",
-        "tag": "Momento Immersivo / Vastità e Silenzio",
-        "highlight_descrizione_visiva": "Inquadratura panoramica d'alta quota che spazia sull'immensità dell'altopiano circondato dalle Dolomiti UNESCO, immerso nel silenzio solenne dell'inverno alpino.",
-        "perche_tenerlo": "Rappresenta l'apice lirico ed estetico del video, trasmettendo una sensazione di pace profonda e comunione con la natura incontaminata.",
-        "confidenza_1_5": 5,
-        "label_it": "Panorama Apice sulle Dolomiti UNESCO",
-        "tag_it": "Momento Immersivo / Vastità e Silenzio",
-        "highlight_descrizione_visiva_it": "Inquadratura panoramica d'alta quota che spazia sull'immensità dell'altopiano circondato dalle Dolomiti UNESCO, immerso nel silenzio solenne dell'inverno alpino.",
-        "perche_tenerlo_it": "Rappresenta l'apice lirico ed estetico del video, trasmettendo una sensazione di pace profonda e comunione con la natura incontaminata.",
-        "label_de": "Gipfelpanorama über die UNESCO-Dolomiten",
-        "label_en": "Peak Panorama over the UNESCO Dolomites",
-        "tag_de": "Poesie & Aussicht",
-        "tag_en": "Poetry & Views",
-        "highlight_descrizione_visiva_de": "Panoramaschwenk in großer Höhe über die Unermesslichkeit des Hochplateaus, umgeben von den UNESCO-Dolomiten, eingehüllt in die feierliche Stille des alpinen Winters.",
-        "highlight_descrizione_visiva_en": "Panoramic high-altitude shot sweeping over the vastness of the plateau surrounded by the UNESCO Dolomites, immersed in the solemn silence of the alpine winter.",
-        "perche_tenerlo_de": "Stellt den lyrischen und ästhetischen Höhepunkt des Videos dar und vermittelt ein Gefühl von tiefem Frieden und Verbundenheit mit der unberührten Natur.",
-        "perche_tenerlo_en": "Represents the lyrical and aesthetic pinnacle of the video, conveying a sense of deep peace and communion with pristine nature."
-      }
-    ],
-    "name_it": "Seiser Alm / Val Gardena – Monte Pana / Collegamento",
-    "name_de": "Seiser Alm / Val Gardena – Monte Pana / Collegamento",
-    "name_en": "Seiser Alm / Val Gardena – Monte Pana / Collegamento",
-    "description_it": "STRADA B — Un viaggio nel punto di contatto tra due leggendari territori del fondo: l'Alpe di Siusi, l'altopiano più grande d'Europa, e la Val Gardena / Gherdëina con la sua cultura ladina millenaria. Il Prato Palusc con vista monumentale sul Sassolungo rappresenta il cuore panoramico di questo tracciato, che penetra nei boschi colpiti dalla Tempesta Vaia del 2018 per raccontare la rigenerazione forestale e la straordinaria sapienza artistica della scultura lignea gardenese.",
-    "description_de": "STRADA B — Un viaggio nel punto di contatto tra due leggendari territori del fondo: l'Alpe di Siusi, l'altopiano più grande d'Europa, e la Val Gardena / Gherdëina con la sua cultura ladina millenaria. Il Prato Palusc con vista monumentale sul Sassolungo rappresenta il cuore panoramico di questo tracciato, che penetra nei boschi colpiti dalla Tempesta Vaia del 2018 per raccontare la rigenerazione forestale e la straordinaria sapienza artistica della scultura lignea gardenese.",
-    "description_en": "STRADA B — Un viaggio nel punto di contatto tra due leggendari territori del fondo: l'Alpe di Siusi, l'altopiano più grande d'Europa, e la Val Gardena / Gherdëina con la sua cultura ladina millenaria. Il Prato Palusc con vista monumentale sul Sassolungo rappresenta il cuore panoramico di questo tracciato, che penetra nei boschi colpiti dalla Tempesta Vaia del 2018 per raccontare la rigenerazione forestale e la straordinaria sapienza artistica della scultura lignea gardenese.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/seiser-alm-val-gardena.gpx"
-    ]
-  },
-  {
-    "id": "seiser-wolfsbuehl",
-    "prefix": "L07",
-    "name": "Seiser Alm / Alpe di Siusi – Wolfsbühl",
-    "subName": "Ritsch → Wolfsbühl → Compatsch → 80 km sull'altopiano più grande d'Europa",
-    "videoId": "GRWFyOpQ3-U",
-    "durationText": "07:22 (442s)",
-    "videoTitle": "DolomitiNordicSki Seiser Alm Wolfsbühl",
-    "description": "L'Alpe di Siusi è il più grande altopiano d'Europa (56 km²), sospeso tra 1.700 e 2.200 m slm, con 80 km di loipe e 300 giorni di sole all'anno. Panorama 360° su tutte le Dolomiti iconiche.",
-    "pisteText": "Ritsch - Wolfsbühl - Compatsch",
-    "openingGuarantee": "Alpe di Siusi: loipe garantite da dicembre a inizio aprile. 100% aperto, 3% neve artificiale.",
-    "scenicDetails": "L'altopiano più grande d'Europa: 56 km² sospesi tra le Dolomiti UNESCO. Panorama 360° su Sciliar, Sassolungo, Sassopiatto, Marmolada, Catinaccio. 80 km di loipe battute ogni sera. Pascolo dall'età del bronzo, oggi paradiso del fondo. La Moonlight Classic ogni anno illumina tutto questo con luna e mille fiaccole.",
-    "workNotes": "STRADA B — paradiso assoluto. Ultima pista della serie DNS. 6 hotspot configurati secondo le specifiche tecniche.",
-    "isPlaceholder": false,
-    "hotspots": [
-      {
-        "id": "H07-01",
-        "name": "Centro Fondo Ritsch – porta dell'altopiano",
-        "trigger_sec": 15,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Punto di partenza principale: Hotel Ritsch\n• Biglietti al 'Loipencherrif' (tornello Ritsch)\n• 80 km di loipe a doppio/quadruplo tracciato\n• Accesso: bus da Saltria o pista da Monte Pana\n\n[APPROFONDIMENTO]\n• Il Ritsch è il punto di partenza autentico delle loipe dell'Alpe di Siusi — senza la massa della funivia di Compatsch.\n• Nordic Pass: disponibile in loco o incluso in molte offerte hotel.\n• 3 tipologie: Nordic Pass 3/7, Nordic Pass 7, Nordic Pass 14 — include bus navetta.\n• Accesso alternativo: collegamento bus Saltria-Ritsch o pista nera 8 km da Monte Pana (Val Gardena).\n• Da Spitzbühl a Hartl: l'intera superficie di 56 km² percorribile sugli sci da fondo.\n• Squadre nazionali sci fondo usano l'Alpe per allenamenti in quota (1.800-2.200 m): aria rarefatta ideale per resistenza aerobica.\n• WS 2024/25: 100% loipe aperte, 3% neve artificiale — miglior dato assoluto della rete DNS.",
-        "name_it": "Centro Fondo Ritsch – porta dell'altopiano",
-        "infoText_it": "• Punto di partenza principale: Hotel Ritsch\n• Biglietti al 'Loipencherrif' (tornello Ritsch)\n• 80 km di loipe a doppio/quadruplo tracciato\n• Accesso: bus da Saltria o pista da Monte Pana\n\n[APPROFONDIMENTO]\n• Il Ritsch è il punto di partenza autentico delle loipe dell'Alpe di Siusi — senza la massa della funivia di Compatsch.\n• Nordic Pass: disponibile in loco o incluso in molte offerte hotel.\n• 3 tipologie: Nordic Pass 3/7, Nordic Pass 7, Nordic Pass 14 — include bus navetta.\n• Accesso alternativo: collegamento bus Saltria-Ritsch o pista nera 8 km da Monte Pana (Val Gardena).\n• Da Spitzbühl a Hartl: l'intera superficie di 56 km² percorribile sugli sci da fondo.\n• Squadre nazionali sci fondo usano l'Alpe per allenamenti in quota (1.800-2.200 m): aria rarefatta ideale per resistenza aerobica.\n• WS 2024/25: 100% loipe aperte, 3% neve artificiale — miglior dato assoluto della rete DNS.",
-        "name_de": "Centro Fondo Ritsch – porta dell'altopiano",
-        "name_en": "Centro Fondo Ritsch – porta dell'altopiano",
-        "infoText_de": "• Punto di partenza principale: Hotel Ritsch\n• Biglietti al 'Loipencherrif' (tornello Ritsch)\n• 80 km di loipe a doppio/quadruplo tracciato\n• Accesso: bus da Saltria o pista da Monte Pana\n\n[APPROFONDIMENTO]\n• Il Ritsch è il punto di partenza autentico delle loipe dell'Alpe di Siusi — senza la massa della funivia di Compatsch.\n• Nordic Pass: disponibile in loco o incluso in molte offerte hotel.\n• 3 tipologie: Nordic Pass 3/7, Nordic Pass 7, Nordic Pass 14 — include bus navetta.\n• Accesso alternativo: collegamento bus Saltria-Ritsch o pista nera 8 km da Monte Pana (Val Gardena).\n• Da Spitzbühl a Hartl: l'intera superficie di 56 km² percorribile sugli sci da fondo.\n• Squadre nazionali sci fondo usano l'Alpe per allenamenti in quota (1.800-2.200 m): aria rarefatta ideale per resistenza aerobica.\n• WS 2024/25: 100% loipe aperte, 3% neve artificiale — miglior dato assoluto della rete DNS.",
-        "infoText_en": "• Punto di partenza principale: Hotel Ritsch\n• Biglietti al 'Loipencherrif' (tornello Ritsch)\n• 80 km di loipe a doppio/quadruplo tracciato\n• Accesso: bus da Saltria o pista da Monte Pana\n\n[APPROFONDIMENTO]\n• Il Ritsch è il punto di partenza autentico delle loipe dell'Alpe di Siusi — senza la massa della funivia di Compatsch.\n• Nordic Pass: disponibile in loco o incluso in molte offerte hotel.\n• 3 tipologie: Nordic Pass 3/7, Nordic Pass 7, Nordic Pass 14 — include bus navetta.\n• Accesso alternativo: collegamento bus Saltria-Ritsch o pista nera 8 km da Monte Pana (Val Gardena).\n• Da Spitzbühl a Hartl: l'intera superficie di 56 km² percorribile sugli sci da fondo.\n• Squadre nazionali sci fondo usano l'Alpe per allenamenti in quota (1.800-2.200 m): aria rarefatta ideale per resistenza aerobica.\n• WS 2024/25: 100% loipe aperte, 3% neve artificiale — miglior dato assoluto della rete DNS."
-      },
-      {
-        "id": "H07-02",
-        "name": "Vista 360° – la bussola delle Dolomiti",
-        "trigger_sec": 165,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Vista simultanea su tutte le Dolomiti iconiche\n• Sciliar (2.450 m): simbolo dell'Alto Adige\n• Sassolungo (3.181 m) e Sassopiatto (2.995 m)\n• Marmolada (3.343 m): la regina delle Dolomiti\n\n[APPROFONDIMENTO]\n• Panorama 360° da nord in senso orario: Sass de Putia (2.873 m) — Odle/Puez (3.025 m) — Sella (3.152 m) — Sassolungo (3.181 m) — Sassopiatto (2.995 m) — Marmolada (3.343 m) — Pale di San Martino — Vajolet — Catinaccio (2.981 m) — Sciliar (2.450 m).\n• 300 giorni di sole all'anno: l'altopiano è soleggiato anche quando le valli sono nella nebbia.\n• L'Alpe di Siusi è quasi priva di strade carrabili: accesso auto vietato dalle 9 alle 17 tutto l'anno.\n• Foto 360°: il virtual tour apre qui, sulla bussola panoramica più completa delle Dolomiti.",
-        "name_it": "Vista 360° – la bussola delle Dolomiti",
-        "infoText_it": "• Vista simultanea su tutte le Dolomiti iconiche\n• Sciliar (2.450 m): simbolo dell'Alto Adige\n• Sassolungo (3.181 m) e Sassopiatto (2.995 m)\n• Marmolada (3.343 m): la regina delle Dolomiti\n\n[APPROFONDIMENTO]\n• Panorama 360° da nord in senso orario: Sass de Putia (2.873 m) — Odle/Puez (3.025 m) — Sella (3.152 m) — Sassolungo (3.181 m) — Sassopiatto (2.995 m) — Marmolada (3.343 m) — Pale di San Martino — Vajolet — Catinaccio (2.981 m) — Sciliar (2.450 m).\n• 300 giorni di sole all'anno: l'altopiano è soleggiato anche quando le valli sono nella nebbia.\n• L'Alpe di Siusi è quasi priva di strade carrabili: accesso auto vietato dalle 9 alle 17 tutto l'anno.\n• Foto 360°: il virtual tour apre qui, sulla bussola panoramica più completa delle Dolomiti.",
-        "name_de": "Vista 360° – la bussola delle Dolomiti",
-        "name_en": "Vista 360° – la bussola delle Dolomiti",
-        "infoText_de": "• Vista simultanea su tutte le Dolomiti iconiche\n• Sciliar (2.450 m): simbolo dell'Alto Adige\n• Sassolungo (3.181 m) e Sassopiatto (2.995 m)\n• Marmolada (3.343 m): la regina delle Dolomiti\n\n[APPROFONDIMENTO]\n• Panorama 360° da nord in senso orario: Sass de Putia (2.873 m) — Odle/Puez (3.025 m) — Sella (3.152 m) — Sassolungo (3.181 m) — Sassopiatto (2.995 m) — Marmolada (3.343 m) — Pale di San Martino — Vajolet — Catinaccio (2.981 m) — Sciliar (2.450 m).\n• 300 giorni di sole all'anno: l'altopiano è soleggiato anche quando le valli sono nella nebbia.\n• L'Alpe di Siusi è quasi priva di strade carrabili: accesso auto vietato dalle 9 alle 17 tutto l'anno.\n• Foto 360°: il virtual tour apre qui, sulla bussola panoramica più completa delle Dolomiti.",
-        "infoText_en": "• Vista simultanea su tutte le Dolomiti iconiche\n• Sciliar (2.450 m): simbolo dell'Alto Adige\n• Sassolungo (3.181 m) e Sassopiatto (2.995 m)\n• Marmolada (3.343 m): la regina delle Dolomiti\n\n[APPROFONDIMENTO]\n• Panorama 360° da nord in senso orario: Sass de Putia (2.873 m) — Odle/Puez (3.025 m) — Sella (3.152 m) — Sassolungo (3.181 m) — Sassopiatto (2.995 m) — Marmolada (3.343 m) — Pale di San Martino — Vajolet — Catinaccio (2.981 m) — Sciliar (2.450 m).\n• 300 giorni di sole all'anno: l'altopiano è soleggiato anche quando le valli sono nella nebbia.\n• L'Alpe di Siusi è quasi priva di strade carrabili: accesso auto vietato dalle 9 alle 17 tutto l'anno.\n• Foto 360°: il virtual tour apre qui, sulla bussola panoramica più completa delle Dolomiti."
-      },
-      {
-        "id": "H07-03",
-        "name": "L'altopiano più grande d'Europa – storia e geologia",
-        "trigger_sec": 90,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• 56 km² di altopiano: il più grande d'Europa\n• Pascolo dall'età del bronzo (3.000 anni fa)\n• Geologia: rocce del Triassico, 240 milioni di anni\n• Nel 1600 già descritta come unica al mondo\n\n[APPROFONDIMENTO]\n• Dall'età del bronzo: l'Alpe di Siusi era pascolo estivo e luogo di culto. Reperti votivi trovati sullo Sciliar testimoniano riti propiziatori.\n• Nel Medioevo: oltre mille persone vivevano sull'alpe d'estate per accudire il bestiame e produrre latte, formaggio e lardo.\n• 1600 — Marx Sittich von Wolkenstein: 'per il suo fascino ed estensione non trova simili nel resto del paese' — già allora unica.\n• Anni '30 del XX sec: primi impianti di risalita, primi alberghi — nasce il turismo invernale.\n• Geologia: strati del Triassico (240 milioni di anni fa) — antiche scogliere tropicali e bacini marini profondi emersi e diventati montagne.\n• Parco Naturale Sciliar-Catinaccio dal 1975: parte orientale dell'alpe protetta.\n• Dolomiti UNESCO dal 2009.\n• Ancora oggi: mucche, cavalli e pecore al pascolo d'estate — il rientro in autunno si celebra con una festa tradizionale.",
-        "name_it": "L'altopiano più grande d'Europa – storia e geologia",
-        "infoText_it": "• 56 km² di altopiano: il più grande d'Europa\n• Pascolo dall'età del bronzo (3.000 anni fa)\n• Geologia: rocce del Triassico, 240 milioni di anni\n• Nel 1600 già descritta come unica al mondo\n\n[APPROFONDIMENTO]\n• Dall'età del bronzo: l'Alpe di Siusi era pascolo estivo e luogo di culto. Reperti votivi trovati sullo Sciliar testimoniano riti propiziatori.\n• Nel Medioevo: oltre mille persone vivevano sull'alpe d'estate per accudire il bestiame e produrre latte, formaggio e lardo.\n• 1600 — Marx Sittich von Wolkenstein: 'per il suo fascino ed estensione non trova simili nel resto del paese' — già allora unica.\n• Anni '30 del XX sec: primi impianti di risalita, primi alberghi — nasce il turismo invernale.\n• Geologia: strati del Triassico (240 milioni di anni fa) — antiche scogliere tropicali e bacini marini profondi emersi e diventati montagne.\n• Parco Naturale Sciliar-Catinaccio dal 1975: parte orientale dell'alpe protetta.\n• Dolomiti UNESCO dal 2009.\n• Ancora oggi: mucche, cavalli e pecore al pascolo d'estate — il rientro in autunno si celebra con una festa tradizionale.",
-        "name_de": "L'altopiano più grande d'Europa – storia e geologia",
-        "name_en": "L'altopiano più grande d'Europa – storia e geologia",
-        "infoText_de": "• 56 km² di altopiano: il più grande d'Europa\n• Pascolo dall'età del bronzo (3.000 anni fa)\n• Geologia: rocce del Triassico, 240 milioni di anni\n• Nel 1600 già descritta come unica al mondo\n\n[APPROFONDIMENTO]\n• Dall'età del bronzo: l'Alpe di Siusi era pascolo estivo e luogo di culto. Reperti votivi trovati sullo Sciliar testimoniano riti propiziatori.\n• Nel Medioevo: oltre mille persone vivevano sull'alpe d'estate per accudire il bestiame e produrre latte, formaggio e lardo.\n• 1600 — Marx Sittich von Wolkenstein: 'per il suo fascino ed estensione non trova simili nel resto del paese' — già allora unica.\n• Anni '30 del XX sec: primi impianti di risalita, primi alberghi — nasce il turismo invernale.\n• Geologia: strati del Triassico (240 milioni di anni fa) — antiche scogliere tropicali e bacini marini profondi emersi e diventati montagne.\n• Parco Naturale Sciliar-Catinaccio dal 1975: parte orientale dell'alpe protetta.\n• Dolomiti UNESCO dal 2009.\n• Ancora oggi: mucche, cavalli e pecore al pascolo d'estate — il rientro in autunno si celebra con una festa tradizionale.",
-        "infoText_en": "• 56 km² di altopiano: il più grande d'Europa\n• Pascolo dall'età del bronzo (3.000 anni fa)\n• Geologia: rocce del Triassico, 240 milioni di anni\n• Nel 1600 già descritta come unica al mondo\n\n[APPROFONDIMENTO]\n• Dall'età del bronzo: l'Alpe di Siusi era pascolo estivo e luogo di culto. Reperti votivi trovati sullo Sciliar testimoniano riti propiziatori.\n• Nel Medioevo: oltre mille persone vivevano sull'alpe d'estate per accudire il bestiame e produrre latte, formaggio e lardo.\n• 1600 — Marx Sittich von Wolkenstein: 'per il suo fascino ed estensione non trova simili nel resto del paese' — già allora unica.\n• Anni '30 del XX sec: primi impianti di risalita, primi alberghi — nasce il turismo invernale.\n• Geologia: strati del Triassico (240 milioni di anni fa) — antiche scogliere tropicali e bacini marini profondi emersi e diventati montagne.\n• Parco Naturale Sciliar-Catinaccio dal 1975: parte orientale dell'alpe protetta.\n• Dolomiti UNESCO dal 2009.\n• Ancora oggi: mucche, cavalli e pecore al pascolo d'estate — il rientro in autunno si celebra con una festa tradizionale."
-      },
-      {
-        "id": "H07-04",
-        "name": "Sciliar & Leggende – le streghe del plenilunio",
-        "trigger_sec": 245,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Lo Sciliar: simbolo dell'Alto Adige (2.450 m)\n• Da sempre luogo mistico e leggendario\n• Le streghe dello Sciliar: si riunivano al plenilunio sull'altopiano\n• Le 'Panche delle Streghe': formazioni rocciose sulla Bullaccia legate alle antiche leggende\n\n[APPROFONDIMENTO]\n• Lo Sciliar con la sua forma inconfondibile — pareti verticali e altopiano roccioso in cima — è stato considerato sacro fin dall'età del bronzo.\n• Reperti votivi in cima: ceramiche, utensili, resti di sacrifici animali — luogo di culto.\n• La leggenda delle streghe: durante il plenilunio si riunivano sull'altopiano per rituali, danze e pozioni magiche, con lo Sciliar come centro del loro potere.\n• Le Panche delle Streghe sulla Bullaccia: formazioni rocciose naturali dove si dice si tenessero i raduni.\n• Re Laurino e l'enrosadira: le rocce dolomitiche si tingono di rosa e arancione al tramonto — leggenda del re dei nani che trasformò il suo giardino di rose in roccia per dispetto.\n• Visibile dal Passo Nigra o dalle Panche delle Streghe: magia naturale spiegata dalla geologia, ma vissuta come fenomeno mistico.",
-        "name_it": "Sciliar & Leggende – le streghe del plenilunio",
-        "infoText_it": "• Lo Sciliar: simbolo dell'Alto Adige (2.450 m)\n• Da sempre luogo mistico e leggendario\n• Le streghe dello Sciliar: si riunivano al plenilunio sull'altopiano\n• Le 'Panche delle Streghe': formazioni rocciose sulla Bullaccia legate alle antiche leggende\n\n[APPROFONDIMENTO]\n• Lo Sciliar con la sua forma inconfondibile — pareti verticali e altopiano roccioso in cima — è stato considerato sacro fin dall'età del bronzo.\n• Reperti votivi in cima: ceramiche, utensili, resti di sacrifici animali — luogo di culto.\n• La leggenda delle streghe: durante il plenilunio si riunivano sull'altopiano per rituali, danze e pozioni magiche, con lo Sciliar come centro del loro potere.\n• Le Panche delle Streghe sulla Bullaccia: formazioni rocciose naturali dove si dice si tenessero i raduni.\n• Re Laurino e l'enrosadira: le rocce dolomitiche si tingono di rosa e arancione al tramonto — leggenda del re dei nani che trasformò il suo giardino di rose in roccia per dispetto.\n• Visibile dal Passo Nigra o dalle Panche delle Streghe: magia naturale spiegata dalla geologia, ma vissuta come fenomeno mistico.",
-        "name_de": "Sciliar & Leggende – le streghe del plenilunio",
-        "name_en": "Sciliar & Leggende – le streghe del plenilunio",
-        "infoText_de": "• Lo Sciliar: simbolo dell'Alto Adige (2.450 m)\n• Da sempre luogo mistico e leggendario\n• Le streghe dello Sciliar: si riunivano al plenilunio sull'altopiano\n• Le 'Panche delle Streghe': formazioni rocciose sulla Bullaccia legate alle antiche leggende\n\n[APPROFONDIMENTO]\n• Lo Sciliar con la sua forma inconfondibile — pareti verticali e altopiano roccioso in cima — è stato considerato sacro fin dall'età del bronzo.\n• Reperti votivi in cima: ceramiche, utensili, resti di sacrifici animali — luogo di culto.\n• La leggenda delle streghe: durante il plenilunio si riunivano sull'altopiano per rituali, danze e pozioni magiche, con lo Sciliar come centro del loro potere.\n• Le Panche delle Streghe sulla Bullaccia: formazioni rocciose naturali dove si dice si tenessero i raduni.\n• Re Laurino e l'enrosadira: le rocce dolomitiche si tingono di rosa e arancione al tramonto — leggenda del re dei nani che trasformò il suo giardino di rose in roccia per dispetto.\n• Visibile dal Passo Nigra o dalle Panche delle Streghe: magia naturale spiegata dalla geologia, ma vissuta come fenomeno mistico.",
-        "infoText_en": "• Lo Sciliar: simbolo dell'Alto Adige (2.450 m)\n• Da sempre luogo mistico e leggendario\n• Le streghe dello Sciliar: si riunivano al plenilunio sull'altopiano\n• Le 'Panche delle Streghe': formazioni rocciose sulla Bullaccia legate alle antiche leggende\n\n[APPROFONDIMENTO]\n• Lo Sciliar con la sua forma inconfondibile — pareti verticali e altopiano roccioso in cima — è stato considerato sacro fin dall'età del bronzo.\n• Reperti votivi in cima: ceramiche, utensili, resti di sacrifici animali — luogo di culto.\n• La leggenda delle streghe: durante il plenilunio si riunivano sull'altopiano per rituali, danze e pozioni magiche, con lo Sciliar come centro del loro potere.\n• Le Panche delle Streghe sulla Bullaccia: formazioni rocciose naturali dove si dice si tenessero i raduni.\n• Re Laurino e l'enrosadira: le rocce dolomitiche si tingono di rosa e arancione al tramonto — leggenda del re dei nani che trasformò il suo giardino di rose in roccia per dispetto.\n• Visibile dal Passo Nigra o dalle Panche delle Streghe: magia naturale spiegata dalla geologia, ma vissuta come fenomeno mistico."
-      },
-      {
-        "id": "H07-05",
-        "name": "Moonlight Classic – gara sotto la luna piena",
-        "trigger_sec": 320,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• Prima edizione: 2007 — ora alla 19ª edizione\n• Si corre nella prima notte di luna piena dell'anno\n• Partenza ore 20 da Compatsch — solo tecnica classica\n• 15 km o 30 km illuminati da luna e 1.000 fiaccole\n\n[APPROFONDIMENTO]\n• La Moonlight Classic è la gara di sci di fondo notturna più suggestiva delle Alpi.\n• Percorso 30 km: Compatsch → Wolfsbühl → Ritsch → Punta d'Oro → Palude Grande → Compatsch.\n• Percorso 15 km: variante ridotta sullo stesso tracciato.\n• Solo tecnica classica diagonale — nessuno skating.\n• Atmosfera: luna piena + 1.000 fiaccole lungo il percorso + silenzio dell'altopiano notturno.\n• Dal 2026: ingresso nel circuito Ski Classics Challenger — livello internazionale riconosciuto.\n• Partecipanti storici: Justyna Kowalczyk (doppia olimpionica polacca), Petter Northug, Tord Gjerdalen.\n• Premio in denaro fino a 14.000 euro per i vincitori.\n• Programma: dalle ore 16 specialità altoatesine, ore 19 corni alpini, ore 20 partenza di massa.\n• Solidarietà: 2 euro per iscrizione (raddoppiati dallo sponsor) vanno alla Sporthilfe Alto Adige.",
-        "name_it": "Moonlight Classic – gara sotto la luna piena",
-        "infoText_it": "• Prima edizione: 2007 — ora alla 19ª edizione\n• Si corre nella prima notte di luna piena dell'anno\n• Partenza ore 20 da Compatsch — solo tecnica classica\n• 15 km o 30 km illuminati da luna e 1.000 fiaccole\n\n[APPROFONDIMENTO]\n• La Moonlight Classic è la gara di sci di fondo notturna più suggestiva delle Alpi.\n• Percorso 30 km: Compatsch → Wolfsbühl → Ritsch → Punta d'Oro → Palude Grande → Compatsch.\n• Percorso 15 km: variante ridotta sullo stesso tracciato.\n• Solo tecnica classica diagonale — nessuno skating.\n• Atmosfera: luna piena + 1.000 fiaccole lungo il percorso + silenzio dell'altopiano notturno.\n• Dal 2026: ingresso nel circuito Ski Classics Challenger — livello internazionale riconosciuto.\n• Partecipanti storici: Justyna Kowalczyk (doppia olimpionica polacca), Petter Northug, Tord Gjerdalen.\n• Premio in denaro fino a 14.000 euro per i vincitori.\n• Programma: dalle ore 16 specialità altoatesine, ore 19 corni alpini, ore 20 partenza di massa.\n• Solidarietà: 2 euro per iscrizione (raddoppiati dallo sponsor) vanno alla Sporthilfe Alto Adige.",
-        "name_de": "Moonlight Classic – gara sotto la luna piena",
-        "name_en": "Moonlight Classic – gara sotto la luna piena",
-        "infoText_de": "• Prima edizione: 2007 — ora alla 19ª edizione\n• Si corre nella prima notte di luna piena dell'anno\n• Partenza ore 20 da Compatsch — solo tecnica classica\n• 15 km o 30 km illuminati da luna e 1.000 fiaccole\n\n[APPROFONDIMENTO]\n• La Moonlight Classic è la gara di sci di fondo notturna più suggestiva delle Alpi.\n• Percorso 30 km: Compatsch → Wolfsbühl → Ritsch → Punta d'Oro → Palude Grande → Compatsch.\n• Percorso 15 km: variante ridotta sullo stesso tracciato.\n• Solo tecnica classica diagonale — nessuno skating.\n• Atmosfera: luna piena + 1.000 fiaccole lungo il percorso + silenzio dell'altopiano notturno.\n• Dal 2026: ingresso nel circuito Ski Classics Challenger — livello internazionale riconosciuto.\n• Partecipanti storici: Justyna Kowalczyk (doppia olimpionica polacca), Petter Northug, Tord Gjerdalen.\n• Premio in denaro fino a 14.000 euro per i vincitori.\n• Programma: dalle ore 16 specialità altoatesine, ore 19 corni alpini, ore 20 partenza di massa.\n• Solidarietà: 2 euro per iscrizione (raddoppiati dallo sponsor) vanno alla Sporthilfe Alto Adige.",
-        "infoText_en": "• Prima edizione: 2007 — ora alla 19ª edizione\n• Si corre nella prima notte di luna piena dell'anno\n• Partenza ore 20 da Compatsch — solo tecnica classica\n• 15 km o 30 km illuminati da luna e 1.000 fiaccole\n\n[APPROFONDIMENTO]\n• La Moonlight Classic è la gara di sci di fondo notturna più suggestiva delle Alpi.\n• Percorso 30 km: Compatsch → Wolfsbühl → Ritsch → Punta d'Oro → Palude Grande → Compatsch.\n• Percorso 15 km: variante ridotta sullo stesso tracciato.\n• Solo tecnica classica diagonale — nessuno skating.\n• Atmosfera: luna piena + 1.000 fiaccole lungo il percorso + silenzio dell'altopiano notturno.\n• Dal 2026: ingresso nel circuito Ski Classics Challenger — livello internazionale riconosciuto.\n• Partecipanti storici: Justyna Kowalczyk (doppia olimpionica polacca), Petter Northug, Tord Gjerdalen.\n• Premio in denaro fino a 14.000 euro per i vincitori.\n• Programma: dalle ore 16 specialità altoatesine, ore 19 corni alpini, ore 20 partenza di massa.\n• Solidarietà: 2 euro per iscrizione (raddoppiati dallo sponsor) vanno alla Sporthilfe Alto Adige."
-      },
-      {
-        "id": "H07-06",
-        "name": "Squadre nazionali & allenamento in quota",
-        "trigger_sec": 385,
-        "panoee_url": "https://tour.panoee.net/69ef359aba2560bc6b4ff737",
-        "infoText": "• 1.800-2.200 m slm: quota ideale per resistenza\n• Squadre nazionali di sci fondo si allenano qui\n• Aria rarefatta = adattamento cardiovascolare\n• Piste battute ogni sera a standard agonistico\n\n[APPROFONDIMENTO]\n• L'Alpe di Siusi è il principale altopiano di allenamento in quota per il fondo nordico nel Nord-Est italiano.\n• La quota tra 1.800 e 2.200 m produce adattamenti fisiologici significativi: aumento globuli rossi, miglioramento capacità aerobica, recupero più efficiente — stessi benefici delle camere ipobariche ma in un contesto naturale unico.\n• Piste a doppio o quadruplo tracciato: preparate ogni sera per garantire standard competitivi.\n• Tecnica classica e skating disponibili su tutti gli anelli principali.\n• WS 2024/25: 100% apertura con 3% neve artificiale — il dato tecnico più virtuoso di tutta la rete DNS, seconda solo a Cortina nel confronto con le altre destinazioni alpine europee.",
-        "name_it": "Squadre nazionali & allenamento in quota",
-        "infoText_it": "• 1.800-2.200 m slm: quota ideale per resistenza\n• Squadre nazionali di sci fondo si allenano qui\n• Aria rarefatta = adattamento cardiovascolare\n• Piste battute ogni sera a standard agonistico\n\n[APPROFONDIMENTO]\n• L'Alpe di Siusi è il principale altopiano di allenamento in quota per il fondo nordico nel Nord-Est italiano.\n• La quota tra 1.800 e 2.200 m produce adattamenti fisiologici significativi: aumento globuli rossi, miglioramento capacità aerobica, recupero più efficiente — stessi benefici delle camere ipobariche ma in un contesto naturale unico.\n• Piste a doppio o quadruplo tracciato: preparate ogni sera per garantire standard competitivi.\n• Tecnica classica e skating disponibili su tutti gli anelli principali.\n• WS 2024/25: 100% apertura con 3% neve artificiale — il dato tecnico più virtuoso di tutta la rete DNS, seconda solo a Cortina nel confronto con le altre destinazioni alpine europee.",
-        "name_de": "Squadre nazionali & allenamento in quota",
-        "name_en": "Squadre nazionali & allenamento in quota",
-        "infoText_de": "• 1.800-2.200 m slm: quota ideale per resistenza\n• Squadre nazionali di sci fondo si allenano qui\n• Aria rarefatta = adattamento cardiovascolare\n• Piste battute ogni sera a standard agonistico\n\n[APPROFONDIMENTO]\n• L'Alpe di Siusi è il principale altopiano di allenamento in quota per il fondo nordico nel Nord-Est italiano.\n• La quota tra 1.800 e 2.200 m produce adattamenti fisiologici significativi: aumento globuli rossi, miglioramento capacità aerobica, recupero più efficiente — stessi benefici delle camere ipobariche ma in un contesto naturale unico.\n• Piste a doppio o quadruplo tracciato: preparate ogni sera per garantire standard competitivi.\n• Tecnica classica e skating disponibili su tutti gli anelli principali.\n• WS 2024/25: 100% apertura con 3% neve artificiale — il dato tecnico più virtuoso di tutta la rete DNS, seconda solo a Cortina nel confronto con le altre destinazioni alpine europee.",
-        "infoText_en": "• 1.800-2.200 m slm: quota ideale per resistenza\n• Squadre nazionali di sci fondo si allenano qui\n• Aria rarefatta = adattamento cardiovascolare\n• Piste battute ogni sera a standard agonistico\n\n[APPROFONDIMENTO]\n• L'Alpe di Siusi è il principale altopiano di allenamento in quota per il fondo nordico nel Nord-Est italiano.\n• La quota tra 1.800 e 2.200 m produce adattamenti fisiologici significativi: aumento globuli rossi, miglioramento capacità aerobica, recupero più efficiente — stessi benefici delle camere ipobariche ma in un contesto naturale unico.\n• Piste a doppio o quadruplo tracciato: preparate ogni sera per garantire standard competitivi.\n• Tecnica classica e skating disponibili su tutti gli anelli principali.\n• WS 2024/25: 100% apertura con 3% neve artificiale — il dato tecnico più virtuoso di tutta la rete DNS, seconda solo a Cortina nel confronto con le altre destinazioni alpine europee."
-      }
-    ],
-    "segments": [
-      {
-        "segment_id": "L07-01",
-        "start_sec": 15,
-        "end_sec": 45,
-        "duration_sec": 30,
-        "label": "Centro Fondo Ritsch e Punto di Partenza",
-        "tag": "Centro Fondo / Ritsch",
-        "highlight_descrizione_visiva": "Ripresa del suggestivo stadio di partenza al Ritsch, con l'Hotel Ritsch, il tornello di accesso 'Loipencherrif' per il controllo dei biglietti e l'inizio degli anelli battuti nel silenzio alpino.",
-        "perche_tenerlo": "Presenta il punto nevralgico d'ingresso e l'autentica atmosfera del centro fondo d'alta quota dell'Alpe.",
-        "confidenza_1_5": 5,
-        "label_it": "Centro Fondo Ritsch e Punto di Partenza",
-        "tag_it": "Centro Fondo / Ritsch",
-        "highlight_descrizione_visiva_it": "Ripresa del suggestivo stadio di partenza al Ritsch, con l'Hotel Ritsch, il tornello di accesso 'Loipencherrif' per il controllo dei biglietti e l'inizio degli anelli battuti nel silenzio alpino.",
-        "perche_tenerlo_it": "Presenta il punto nevralgico d'ingresso e l'autentica atmosfera del centro fondo d'alta quota dell'Alpe.",
-        "label_de": "Langlaufzentrum Ritsch und Startpunkt",
-        "label_en": "Ritsch Cross-Country Centre and Starting Point",
-        "tag_de": "Zentrum & Einstieg",
-        "tag_en": "Hub & Access",
-        "highlight_descrizione_visiva_de": "Aufnahme des charmanten Startbereichs in Ritsch mit dem Hotel Ritsch, dem 'Loipencherrif'-Drehkreuz zur Ticketkontrolle und dem Beginn der gespurten Loipen in alpiner Stille.",
-        "highlight_descrizione_visiva_en": "Shot of the charming starting stadium at Ritsch, featuring the Hotel Ritsch, the 'Loipencherrif' access turnstile for ticket check, and the start of the groomed loops in alpine silence.",
-        "perche_tenerlo_de": "Präsentiert den zentralen Einstiegspunkt und die authentische Atmosphäre des hochgelegenen Langlaufzentrums der Alm.",
-        "perche_tenerlo_en": "Presents the central entry point and the authentic atmosphere of the Alpe's high-altitude cross-country center."
-      },
-      {
-        "segment_id": "L07-02",
-        "start_sec": 90,
-        "end_sec": 120,
-        "duration_sec": 30,
-        "label": "Vastità delle Loipe sull'Altopiano",
-        "tag": "Loipe / Vastità",
-        "highlight_descrizione_visiva": "Un passaggio dinamico su ampie piste a doppio e quadruplo tracciato che si snodano sinuose sull'altopiano innevato, offrendo un senso di libertà infinito e nessun confine visivo.",
-        "perche_tenerlo": "Celebra l'estensione eccezionale dei 56 km² dell'Alpe di Siusi e il disegno sinuoso delle sue piste da sogno.",
-        "confidenza_1_5": 5,
-        "label_it": "Vastità delle Loipe sull'Altopiano",
-        "tag_it": "Loipe / Vastità",
-        "highlight_descrizione_visiva_it": "Un passaggio dinamico su ampie piste a doppio e quadruplo tracciato che si snodano sinuose sull'altopiano innevato, offrendo un senso di libertà infinito e nessun confine visivo.",
-        "perche_tenerlo_it": "Celebra l'estensione eccezionale dei 56 km² dell'Alpe di Siusi e il disegno sinuoso delle sue piste da sogno.",
-        "label_de": "Weite der Loipen auf dem Hochplateau",
-        "label_en": "Vastness of Trails on the High Plateau",
-        "tag_de": "Weite & Freiheit",
-        "tag_en": "Vastness & Freedom",
-        "highlight_descrizione_visiva_de": "Ein dynamischer Abschnitt auf breiten zwei- und viergespurten Loipen, die sich über das verschneite Hochplateau schlängeln und ein Gefühl unendlicher Freiheit ohne visuelle Grenzen vermitteln.",
-        "highlight_descrizione_visiva_en": "A dynamic passage on wide double and quadruple tracks winding sinuously over the snowy plateau, offering an infinite sense of freedom with no visual boundaries.",
-        "perche_tenerlo_de": "Feiert die außergewöhnliche Ausdehnung der 56 km² der Seiser Alm und das geschwungene Design ihrer Traumloipen.",
-        "perche_tenerlo_en": "Celebrates the exceptional 56 km² extension of the Alpe di Siusi and the winding design of its dream trails."
-      },
-      {
-        "segment_id": "L07-03",
-        "start_sec": 165,
-        "end_sec": 195,
-        "duration_sec": 30,
-        "label": "La Bussola Panoramica a 360° delle Dolomiti",
-        "tag": "Bussola Panoramica",
-        "highlight_descrizione_visiva": "Il culmine visivo del tracciato, dove lo sguardo spazia contemporaneamente dallo Sciliar al Sassolungo, dal Sassopiatto fino alla Marmolada e al Catinaccio, stagliati contro un cielo limpido.",
-        "perche_tenerlo": "Identifica l'hotspot panoramico 360° principale, una straordinaria bussola geologica inserita nel patrimonio UNESCO.",
-        "confidenza_1_5": 5,
-        "label_it": "La Bussola Panoramica a 360° delle Dolomiti",
-        "tag_it": "Bussola Panoramica",
-        "highlight_descrizione_visiva_it": "Il culmine visivo del tracciato, dove lo sguardo spazia contemporaneamente dallo Sciliar al Sassolungo, dal Sassopiatto fino alla Marmolada e al Catinaccio, stagliati contro un cielo limpido.",
-        "perche_tenerlo_it": "Identifica l'hotspot panoramico 360° principale, una straordinaria bussola geologica inserita nel patrimonio UNESCO.",
-        "label_de": "Der panoramische 360°-Dolomitenkompass",
-        "label_en": "The 360° Panoramic Dolomites Compass",
-        "tag_de": "Aussichtshighlight",
-        "tag_en": "Panoramic Highlight",
-        "highlight_descrizione_visiva_de": "Der visuelle Höhepunkt der Strecke, bei dem der Blick gleichzeitig von der Sella über den Lang- und Plattkofel bis hin zur Marmolata und dem Rosengarten schweift, die sich vom klaren Himmel abheben.",
-        "highlight_descrizione_visiva_en": "The visual climax of the track, where the gaze sweeps simultaneously from Sciliar to Sassolungo, Sassopiatto, up to Marmolada and Catinaccio, standing out against a clear sky.",
-        "perche_tenerlo_de": "Identifiziert den wichtigsten 360°-Panoramahotspot, eine außergewöhnliche geologische Kompassnadel inmitten des UNESCO-Welterbes.",
-        "perche_tenerlo_en": "Identifies the main 360° panoramic hotspot, an extraordinary geological compass set in the UNESCO Heritage site."
-      },
-      {
-        "segment_id": "L07-04",
-        "start_sec": 245,
-        "end_sec": 275,
-        "duration_sec": 30,
-        "label": "Malghe Storiche e Paesaggio Culturale",
-        "tag": "Paesaggio / Malghe",
-        "highlight_descrizione_visiva": "Scorrimento fluido accanto a storici fienili in legno e tipiche baite alpine cariche di neve, simboli dell'economia agricola tradizionale che vive in armonia con lo sci nordico.",
-        "perche_tenerlo": "Documenta la ricchezza culturale dell'alpeggio, tutelato nel Parco Naturale Sciliar-Catinaccio.",
-        "confidenza_1_5": 5,
-        "label_it": "Malghe Storiche e Paesaggio Culturale",
-        "tag_it": "Paesaggio / Malghe",
-        "highlight_descrizione_visiva_it": "Scorrimento fluido accanto a storici fienili in legno e tipiche baite alpine cariche di neve, simboli dell'economia agricola tradizionale che vive in armonia con lo sci nordico.",
-        "perche_tenerlo_it": "Documenta la ricchezza culturale dell'alpeggio, tutelato nel Parco Naturale Sciliar-Catinaccio.",
-        "label_de": "Historische Hütten und Kulturlandschaft",
-        "label_en": "Historic Barns and Cultural Landscape",
-        "tag_de": "Almgeschichte",
-        "tag_en": "Alpine Heritage",
-        "highlight_descrizione_visiva_de": "Fließendes Gleiten vorbei an historischen Holzstadeln und typischen schneebedeckten Almhütten, Symbole der traditionellen Landwirtschaft, die in Harmonie mit dem Langlaufsport koexistiert.",
-        "highlight_descrizione_visiva_en": "Smooth gliding past historic wooden hay barns and typical snow-laden alpine huts, symbols of the traditional agricultural economy living in harmony with Nordic skiing.",
-        "perche_tenerlo_de": "Dokumentiert den kulturellen Reichtum der Almwirtschaft, geschützt im Naturpark Schlern-Rosengarten.",
-        "perche_tenerlo_en": "Documents the cultural richness of the alpine pastures, protected within the Sciliar-Catinaccio Nature Park."
-      },
-      {
-        "segment_id": "L07-05",
-        "start_sec": 320,
-        "end_sec": 350,
-        "duration_sec": 30,
-        "label": "Il Tracciato della Moonlight Classic",
-        "tag": "Moonlight Classic",
-        "highlight_descrizione_visiva": "Passaggio lungo il percorso pianeggiante e sinuoso che collega Compatsch, Wolfsbühl e Ritsch, lo stesso tracciato che ogni anno ospita la suggestiva maratona notturna sotto la luna piena.",
-        "perche_tenerlo": "Collega lo sport amatoriale con l'evento agonistico notturno più magico e rinomato dell'altopiano.",
-        "confidenza_1_5": 5,
-        "label_it": "Il Tracciato della Moonlight Classic",
-        "tag_it": "Moonlight Classic",
-        "highlight_descrizione_visiva_it": "Passaggio lungo il percorso pianeggiante e sinuoso che collega Compatsch, Wolfsbühl e Ritsch, lo stesso tracciato che ogni anno ospita la suggestiva maratona notturna sotto la luna piena.",
-        "perche_tenerlo_it": "Collega lo sport amatoriale con l'evento agonistico notturno più magico e rinomato dell'altopiano.",
-        "label_de": "Die Strecke des Moonlight Classic",
-        "label_en": "The Moonlight Classic Race Track",
-        "tag_de": "Tradition & Events",
-        "tag_en": "Tradition & Events",
-        "highlight_descrizione_visiva_de": "Fahrt entlang der flachen und geschwungenen Strecke, die Compatsch, Wolfsbühl und Ritsch verbindet – dieselbe Loipe, auf der alljährlich der stimmungsvolle Moonlight Classic Nachtmarathon unter dem Vollmond stattfindet.",
-        "highlight_descrizione_visiva_en": "Passage along the flat and winding trail connecting Compatsch, Wolfsbühl, and Ritsch, the very same track that hosts the enchanting Moonlight Classic night marathon under the full moon each year.",
-        "perche_tenerlo_de": "Verbindet Freizeitsport mit dem magischsten und bekanntesten nächtlichen Wettkampf auf dem Hochplateau.",
-        "perche_tenerlo_en": "Connects amateur sport with the most magical and renowned night race of the high plateau."
-      },
-      {
-        "segment_id": "L07-06",
-        "start_sec": 385,
-        "end_sec": 415,
-        "duration_sec": 30,
-        "label": "Momento Immersivo nel Silenzio Assoluto",
-        "tag": "Momento Immersivo",
-        "highlight_descrizione_visiva": "Una scivolata silenziosa e contemplativa nella luce dorata del tardo pomeriggio. Il fruscio degli sci sulla neve naturale e le ombre allungate delle vette dolomitiche creano un'atmosfera di pace assoluta.",
-        "perche_tenerlo": "Rappresenta la chiusura poetica dell'intera serie DNS, celebrando il silenzio e la perfezione tecnica del paradiso del fondo.",
-        "confidenza_1_5": 5,
-        "label_it": "Momento Immersivo nel Silenzio Assoluto",
-        "tag_it": "Momento Immersivo",
-        "highlight_descrizione_visiva_it": "Una scivolata silenziosa e contemplativa nella luce dorata del tardo pomeriggio. Il fruscio degli sci sulla neve naturale e le ombre allungate delle vette dolomitiche creano un'atmosfera di pace assoluta.",
-        "perche_tenerlo_it": "Rappresenta la chiusura poetica dell'intera serie DNS, celebrando il silenzio e la perfezione tecnica del paradiso del fondo.",
-        "label_de": "Eintauchen in die absolute Stille",
-        "label_en": "Immersive Moment in Absolute Silence",
-        "tag_de": "Poesie & Finale",
-        "tag_en": "Poetry & Finale",
-        "highlight_descrizione_visiva_de": "Ein stilles und beschauliches Gleiten im goldenen Spätnachmittagslicht. Das Rascheln der Skier auf dem Naturschnee und die langen Schatten der Dolomitengipfel erzeugen eine Atmosphäre des absoluten Friedens.",
-        "highlight_descrizione_visiva_en": "A silent and contemplative glide in the golden late-afternoon light. The rustling of skis on natural snow and the long shadows of the Dolomite peaks create an atmosphere of absolute peace.",
-        "perche_tenerlo_de": "Stellt den poetischen Abschluss der gesamten DNS-Serie dar und feiert die Stille und technische Perfektion des Langlaufparadieses.",
-        "perche_tenerlo_en": "Represents the poetic closure of the entire DNS series, celebrating the silence and technical perfection of the cross-country paradise."
-      }
-    ],
-    "name_it": "Seiser Alm / Alpe di Siusi – Wolfsbühl",
-    "name_de": "Seiser Alm / Alpe di Siusi – Wolfsbühl",
-    "name_en": "Seiser Alm / Alpe di Siusi – Wolfsbühl",
-    "description_it": "L'Alpe di Siusi è il più grande altopiano d'Europa (56 km²), sospeso tra 1.700 e 2.200 m slm, con 80 km di loipe e 300 giorni di sole all'anno. Panorama 360° su tutte le Dolomiti iconiche.",
-    "description_de": "L'Alpe di Siusi è il più grande altopiano d'Europa (56 km²), sospeso tra 1.700 e 2.200 m slm, con 80 km di loipe e 300 giorni di sole all'anno. Panorama 360° su tutte le Dolomiti iconiche.",
-    "description_en": "L'Alpe di Siusi è il più grande altopiano d'Europa (56 km²), sospeso tra 1.700 e 2.200 m slm, con 80 km di loipe e 300 giorni di sole all'anno. Panorama 360° su tutte le Dolomiti iconiche.",
-    "gpxUrls": [
-      "https://www.dolomititenero.it/gpx/seiser-alm-wolfsbuehl.gpx"
-    ]
-  }
-];
 
 // Helper to safely parse comma-separated or array values into a clean string array
 const getAsArray = (val: any): string[] => {
@@ -3035,8 +685,24 @@ const MultiInput: React.FC<MultiInputProps> = ({ label, items, onChange, placeho
   );
 };
 
+const LOCAL_STORAGE_KEY = 'dns_tracks_data_v3';
+
 export default function App() {
-  const [tracks, setTracks] = useState<Track[]>(() => initializeLocalizedTracks(initialTracksData));
+  const [tracks, setTracks] = useState<Track[]>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return initializeLocalizedTracks(parsed);
+        }
+      }
+    } catch (e) {
+      console.error("LocalStorage load error", e);
+    }
+    return initializeLocalizedTracks(initialTracksData);
+  });
+
   const [selectedTrackId, setSelectedTrackId] = useState<string>("val-casies");
   const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>("L09-01a");
   const [copied, setCopied] = useState(false);
@@ -3052,27 +718,143 @@ export default function App() {
   const [contentEditingLang, setContentEditingLang] = useState<'de' | 'it' | 'en'>('de');
 
   // Metadata & Logbook states
-  const [lastUpdated, setLastUpdated] = useState<string>("2026-06-26T03:12:51-07:00");
+  const [lastUpdated, setLastUpdated] = useState<string>(() => {
+    try {
+      const meta = localStorage.getItem(LOCAL_STORAGE_KEY + '_meta');
+      if (meta) {
+        const parsed = JSON.parse(meta);
+        if (parsed.lastUpdated) return parsed.lastUpdated;
+      }
+    } catch (e) {}
+    return "2026-06-26T03:12:51-07:00";
+  });
+
   const [version, setVersion] = useState<string>("1.2.0");
+
   const [logbook, setLogbook] = useState<{
     timestamp: string;
     author: string;
     description: string;
     trackName: string;
-  }[]>([
-    {
-      timestamp: "2026-06-26T03:05:08-07:00",
-      author: "Dolomiti NordicSki Team",
-      description: "Configurato Alpe di Siusi – Wolfsbühl (Strada B) con 6 hotspot completi e segmentazione temporale.",
-      trackName: "Alpe di Siusi – Wolfsbühl"
-    },
-    {
-      timestamp: "2026-06-26T03:12:00-07:00",
-      author: "AI Coding Assistant",
-      description: "Integrato il pieno supporto multilingua (Tedesco prima, poi Italiano), drag-and-drop e logbook.",
-      trackName: "Tutte le piste"
+  }[]>(() => {
+    try {
+      const meta = localStorage.getItem(LOCAL_STORAGE_KEY + '_meta');
+      if (meta) {
+        const parsed = JSON.parse(meta);
+        if (Array.isArray(parsed.logbook) && parsed.logbook.length > 0) return parsed.logbook;
+      }
+    } catch (e) {}
+    return [
+      {
+        timestamp: "2026-06-26T03:05:08-07:00",
+        author: "Dolomiti NordicSki Team",
+        description: "Configurato Alpe di Siusi – Wolfsbühl (Strada B) con 6 hotspot completi e segmentazione temporale.",
+        trackName: "Alpe di Siusi – Wolfsbühl"
+      },
+      {
+        timestamp: "2026-06-26T03:12:00-07:00",
+        author: "AI Coding Assistant",
+        description: "Integrato il pieno supporto multilingua (Tedesco prima, poi Italiano), drag-and-drop e logbook.",
+        trackName: "Tutte le piste"
+      }
+    ];
+  });
+
+  // Firebase Sync state
+  const [firebaseStatus, setFirebaseStatus] = useState<'connecting' | 'synced' | 'saving' | 'error'>('connecting');
+
+  // Initial Real-time Sync with Firebase Firestore
+  useEffect(() => {
+    let initialSyncDone = false;
+
+    const unsubscribeTracks = subscribeToTracks(
+      (remoteTracks) => {
+        if (remoteTracks.length === 0 && !initialSyncDone) {
+          // If Firestore is empty on initial load, seed it
+          saveAllToFirestore(tracks, { lastUpdated, version, logbook })
+            .then(() => setFirebaseStatus('synced'))
+            .catch(() => setFirebaseStatus('error'));
+        } else if (remoteTracks.length > 0) {
+          setTracks(initializeLocalizedTracks(remoteTracks));
+          setFirebaseStatus('synced');
+        }
+        initialSyncDone = true;
+      },
+      (err) => {
+        console.error("Firebase tracks sync error:", err);
+        setFirebaseStatus('error');
+      }
+    );
+
+    const unsubscribeMeta = subscribeToMetadata((meta) => {
+      if (meta.lastUpdated) setLastUpdated(meta.lastUpdated);
+      if (meta.version) setVersion(meta.version);
+      if (Array.isArray(meta.logbook) && meta.logbook.length > 0) setLogbook(meta.logbook);
+    });
+
+    return () => {
+      unsubscribeTracks();
+      unsubscribeMeta();
+    };
+  }, []);
+
+  // Auto-save to LocalStorage & Firebase Firestore on state changes
+  useEffect(() => {
+    // 1. LocalStorage backup
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(tracks));
+      localStorage.setItem(LOCAL_STORAGE_KEY + '_meta', JSON.stringify({
+        lastUpdated,
+        version,
+        logbook
+      }));
+    } catch (e) {
+      console.error("LocalStorage save error", e);
     }
-  ]);
+
+    // 2. Debounced save to Firebase Firestore Cloud Database
+    const timer = setTimeout(() => {
+      setFirebaseStatus('saving');
+      saveAllToFirestore(tracks, { lastUpdated, version, logbook })
+        .then(() => setFirebaseStatus('synced'))
+        .catch((e) => {
+          console.error("Firebase auto-save error:", e);
+          setFirebaseStatus('error');
+        });
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [tracks, lastUpdated, version, logbook]);
+
+  const handleResetLocalStorage = () => {
+    if (window.confirm(uiLang === 'DE' ? "Möchten Sie alle Änderungen auf den Werkszustand zurücksetzen?" : "Vuoi ripristinare tutti i dati originali rimuovendo le tue modifiche dal LocalStorage?")) {
+      try {
+        localStorage.removeItem(LOCAL_STORAGE_KEY);
+        localStorage.removeItem(LOCAL_STORAGE_KEY + '_meta');
+      } catch (e) {}
+      setTracks(initializeLocalizedTracks(initialTracksData));
+      setImportSuccess(uiLang === 'DE' ? "Daten auf Originalzustand im Code zurückgesetzt!" : "Dati ripristinati allo stato originale del codice!");
+    }
+  };
+
+  const handleCopyForAiSync = () => {
+    const syncPayload = {
+      keyword: "SINCRONIZZA_CODICE_DNS",
+      note: "Dati modificati dall'utente via UI LocalStorage pronti per aggiornare i file .ts della codebase",
+      project_metadata: {
+        lastUpdated: new Date().toISOString(),
+        version,
+        author: logAuthor || "Dolomiti NordicSki UI",
+        logbook
+      },
+      tracks
+    };
+
+    navigator.clipboard.writeText(JSON.stringify(syncPayload, null, 2));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 3000);
+    setImportSuccess(uiLang === 'DE' ? "AI-Synchronisationsdaten in die Zwischenablage kopiert! In die Chatzeile einfügen und 'AGGIORNA CODICE' senden." : "Dati di Sincronizzazione AI copiati negli appunti! Incollali in chat e scrivi 'AGGIORNA CODICE'.");
+  };
 
   const [logAuthor, setLogAuthor] = useState<string>("Dolomiti NordicSki Team");
   const [logDesc, setLogDesc] = useState<string>("");
@@ -3759,6 +1541,71 @@ export default function App() {
             })}
           </div>
         </div>
+
+        {/* Firebase Cloud DB & LocalStorage Sync Banner */}
+        <div className="bg-[#083845] rounded-2xl border border-[#417483]/30 p-4 mb-8 shadow-md flex flex-col md:flex-row items-center justify-between gap-4 font-sans">
+          <div className="flex items-center space-x-3 text-[#AAD0D1]">
+            <div className="w-10 h-10 rounded-xl bg-[#0D4D5E] border border-[#417483]/30 flex items-center justify-center shrink-0 text-[#AAD0D1]">
+              <Cloud className="w-5 h-5 text-[#AAD0D1]" />
+            </div>
+            <div>
+              <div className="flex items-center space-x-2 flex-wrap gap-y-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-white font-display">
+                  {uiLang === 'DE' ? 'Firebase Cloud Database & LocalStorage Aktiv' : 'Database Firebase Cloud & LocalStorage Attivi'}
+                </span>
+                
+                {firebaseStatus === 'synced' && (
+                  <span className="bg-emerald-500/20 text-emerald-300 text-[9px] font-mono px-2 py-0.5 rounded-full border border-emerald-500/30 font-bold flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Firebase Live Sync
+                  </span>
+                )}
+                {firebaseStatus === 'saving' && (
+                  <span className="bg-amber-500/20 text-amber-300 text-[9px] font-mono px-2 py-0.5 rounded-full border border-amber-500/30 font-bold flex items-center gap-1">
+                    <RefreshCw className="w-2.5 h-2.5 animate-spin text-amber-300" />
+                    Speichern...
+                  </span>
+                )}
+                {firebaseStatus === 'connecting' && (
+                  <span className="bg-blue-500/20 text-blue-300 text-[9px] font-mono px-2 py-0.5 rounded-full border border-blue-500/30 font-bold flex items-center gap-1">
+                    Connecting...
+                  </span>
+                )}
+                {firebaseStatus === 'error' && (
+                  <span className="bg-rose-500/20 text-rose-300 text-[9px] font-mono px-2 py-0.5 rounded-full border border-rose-500/30 font-bold flex items-center gap-1">
+                    <CloudOff className="w-2.5 h-2.5 text-rose-300" />
+                    LocalStorage Backup
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[#AAD0D1]/80 mt-0.5">
+                {uiLang === 'DE' 
+                  ? 'Alle Änderungen an Zeiten, Texten, 360° Hotspots und Medien werden in Echtzeit in der Firebase Firestore Cloud-Datenbank und im LocalStorage gespeichert.'
+                  : 'Tutte le modifiche a orari, testi, hotspot 360° e foto/video vengono salvate in tempo reale nel database cloud Firebase Firestore e nel LocalStorage.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 w-full md:w-auto">
+            <button
+              onClick={handleCopyForAiSync}
+              className="flex-1 md:flex-none bg-[#AAD0D1] hover:bg-white text-[#0D4D5E] font-bold text-xs px-3.5 py-2 rounded-xl border border-white/20 transition-all flex items-center justify-center gap-1.5 shadow-sm"
+              title="Copia i dati modificati con la parola chiave per l'AI"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#0D4D5E]" />
+              <span>{copied ? (uiLang === 'DE' ? 'Kopiert!' : 'Copiato!') : (uiLang === 'DE' ? 'Code per AI synchronisieren' : 'Sincronizza Codice per AI')}</span>
+            </button>
+
+            <button
+              onClick={handleResetLocalStorage}
+              className="bg-red-950/40 hover:bg-red-900/60 text-red-300 font-medium text-xs px-3 py-2 rounded-xl border border-red-800/40 transition-all flex items-center justify-center gap-1"
+              title="Ripristina dati originali"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{uiLang === 'DE' ? 'Zurücksetzen' : 'Reset'}</span>
+            </button>
+          </div>
+        </div>
         
         {/* Intro Banner */}
         <div className="bg-white rounded-2xl border border-[#417483]/20 shadow-md shadow-[#0D4D5E]/5 p-6 sm:p-8 mb-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
@@ -3991,6 +1838,23 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+
+                {/* Interactive Video Content & Segment Timeline Bar */}
+                <VideoTimelineBar
+                  track={selectedTrack}
+                  selectedSegmentId={selectedSegmentId}
+                  onSelectSegment={(id) => setSelectedSegmentId(id)}
+                  onSelectHotspot={(id) => setSelectedSegmentId(id)}
+                  uiLang={uiLang}
+                />
+
+                {/* Interactive GPX Tracks & 2D Map Viewer */}
+                <GpxMapViewer
+                  gpxUrls={selectedTrack.gpxUrls || []}
+                  trackName={selectedTrack.name}
+                  uiLang={uiLang}
+                  onUpdateGpxUrls={updateTrackGpxUrls}
+                />
 
                 {/* Info & Garanzia Apertura / Dettagli Paesaggio */}
                 <div className="bg-white rounded-2xl border border-[#417483]/20 p-5 space-y-4 shadow-md shadow-[#0D4D5E]/5">
