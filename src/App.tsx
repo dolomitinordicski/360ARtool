@@ -1852,6 +1852,7 @@ export default function App() {
                 <GpxMapViewer
                   gpxUrls={selectedTrack.gpxUrls || []}
                   trackName={selectedTrack.name}
+                  trackId={selectedTrack.id}
                   uiLang={uiLang}
                   segments={selectedTrack.segments}
                   hotspots={selectedTrack.hotspots}

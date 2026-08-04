@@ -6,10 +6,17 @@ import { Track } from '../types';
 // Initialize Firebase
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-// Initialize Firestore with custom database ID if configured
-export const db = firebaseConfig.firestoreDatabaseId 
-  ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-  : getFirestore(app);
+// Initialize Firestore with custom database ID if configured, with fallback
+export const db = (() => {
+  try {
+    if (firebaseConfig.firestoreDatabaseId) {
+      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+  } catch (err) {
+    console.warn("Could not initialize custom firestoreDatabaseId, falling back to default:", err);
+  }
+  return getFirestore(app);
+})();
 
 const METADATA_DOC = 'global_meta';
 const TRACKS_COLLECTION = 'tracks';
@@ -58,7 +65,19 @@ export function subscribeToUserGpx(
   return onSnapshot(gpxRef, (snapshot) => {
     const list: UserUploadedGpxDoc[] = [];
     snapshot.forEach((docSnap) => {
-      list.push(docSnap.data() as UserUploadedGpxDoc);
+      const data = docSnap.data();
+      if (data && data.id && Array.isArray(data.points)) {
+        list.push({
+          id: data.id,
+          name: data.name || 'Traccia GPX',
+          points: data.points,
+          distanceKm: data.distanceKm || 0,
+          eleGain: data.eleGain || 0,
+          color: data.color || '#10b981',
+          trackId: data.trackId || 'default',
+          createdAt: data.createdAt || '',
+        });
+      }
     });
     // Sort by createdAt newest first if available
     list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
@@ -70,16 +89,55 @@ export function subscribeToUserGpx(
 }
 
 /**
+ * Optimizes GPX points for Firestore storage by downsampling if points > maxPoints
+ * and rounding coordinates to 6 decimal places (~0.1m precision) to keep document sizes small (<50KB).
+ */
+export function optimizeGpxPoints(
+  points: { lat: number; lon: number; ele: number }[],
+  maxPoints = 500
+): { lat: number; lon: number; ele: number }[] {
+  if (!points || points.length === 0) return [];
+
+  let sampled = points;
+  if (points.length > maxPoints) {
+    const step = Math.ceil(points.length / maxPoints);
+    sampled = [];
+    for (let i = 0; i < points.length; i += step) {
+      sampled.push(points[i]);
+    }
+    // Always include the last point
+    if (sampled[sampled.length - 1] !== points[points.length - 1]) {
+      sampled.push(points[points.length - 1]);
+    }
+  }
+
+  // Round numbers to reduce payload size
+  return sampled.map((p) => ({
+    lat: Number((p.lat || 0).toFixed(6)),
+    lon: Number((p.lon || 0).toFixed(6)),
+    ele: Number((p.ele || 0).toFixed(1)),
+  }));
+}
+
+/**
  * Save user uploaded GPX file to Firestore
  */
 export async function saveUserGpxToFirestore(gpx: UserUploadedGpxDoc) {
   try {
+    const optimizedPoints = optimizeGpxPoints(gpx.points, 800);
     const docRef = doc(db, USER_GPX_COLLECTION, gpx.id);
-    await setDoc(docRef, {
-      ...gpx,
-      createdAt: gpx.createdAt || new Date().toISOString()
-    }, { merge: true });
-    console.log(`Saved GPX ${gpx.name} to Firestore successfully.`);
+    const cleanDoc: UserUploadedGpxDoc = {
+      id: gpx.id,
+      name: gpx.name || 'Traccia GPX',
+      points: optimizedPoints,
+      distanceKm: gpx.distanceKm || 0,
+      eleGain: gpx.eleGain || 0,
+      color: gpx.color || '#10b981',
+      trackId: gpx.trackId || 'default',
+      createdAt: gpx.createdAt || new Date().toISOString(),
+    };
+    await setDoc(docRef, cleanDoc, { merge: true });
+    console.log(`Saved GPX ${cleanDoc.name} (${optimizedPoints.length} points) to Firestore successfully.`);
   } catch (err) {
     console.error("Error saving user GPX to Firestore:", err);
     throw err;

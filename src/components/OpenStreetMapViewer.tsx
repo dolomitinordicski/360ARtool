@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapPin, Navigation, Compass, Layers, Info, Copy, Check, Eye, Play, Sparkles, Snowflake, Upload, Trash2, Globe, Mountain, Cloud, CloudCheck, Loader2 } from 'lucide-react';
 import { Segment, Hotspot } from '../types';
-import { subscribeToUserGpx, saveUserGpxToFirestore, deleteUserGpxFromFirestore, UserUploadedGpxDoc } from '../lib/firebase';
+import { subscribeToUserGpx, saveUserGpxToFirestore, deleteUserGpxFromFirestore, optimizeGpxPoints, UserUploadedGpxDoc } from '../lib/firebase';
 
 export interface UserUploadedGpx {
   id: string;
@@ -11,11 +11,13 @@ export interface UserUploadedGpx {
   distanceKm: number;
   eleGain: number;
   color: string;
+  trackId?: string;
   createdAt?: string;
 }
 
 interface OpenStreetMapViewerProps {
   trackName: string;
+  trackId?: string;
   gpxPoints: { lat: number; lon: number; ele: number }[];
   segments?: Segment[];
   hotspots?: Hotspot[];
@@ -68,6 +70,7 @@ function calcGpxStats(points: { lat: number; lon: number; ele: number }[]) {
 
 export const OpenStreetMapViewer: React.FC<OpenStreetMapViewerProps> = ({
   trackName,
+  trackId,
   gpxPoints = [],
   segments = [],
   hotspots = [],
@@ -86,18 +89,46 @@ export const OpenStreetMapViewer: React.FC<OpenStreetMapViewerProps> = ({
   const [copiedCoords, setCopiedCoords] = useState<boolean>(false);
   const [activeContentFilter, setActiveContentFilter] = useState<'all' | 'segments' | 'hotspots'>('all');
 
-  // Custom User Uploaded GPX files
-  const [uploadedGpxList, setUploadedGpxList] = useState<UserUploadedGpx[]>([]);
+  // Custom User Uploaded GPX files with localStorage & Firebase dual persistence
+  const [uploadedGpxList, setUploadedGpxList] = useState<UserUploadedGpx[]>(() => {
+    try {
+      const saved = localStorage.getItem('dolomiti_user_gpx_tracks_v3');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
   const [isUploadingToFirebase, setIsUploadingToFirebase] = useState<boolean>(false);
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(true);
   const [uploadSuccessMessage, setUploadSuccessMessage] = useState<string | null>(null);
+
+  // Sync uploadedGpxList to localStorage whenever it changes
+  useEffect(() => {
+    try {
+      localStorage.setItem('dolomiti_user_gpx_tracks_v3', JSON.stringify(uploadedGpxList));
+    } catch (e) {
+      console.warn('Could not save GPX list to localStorage:', e);
+    }
+  }, [uploadedGpxList]);
+
+  // Filter GPX tracks specific to the active pista (trackId)
+  const visibleGpxList = trackId
+    ? uploadedGpxList.filter((u) => u.trackId === trackId)
+    : uploadedGpxList;
 
   // Subscribe to real-time user GPX updates from Firebase Firestore
   useEffect(() => {
     setIsCloudSyncing(true);
     const unsubscribe = subscribeToUserGpx(
       (gpxDocs) => {
-        setUploadedGpxList(gpxDocs);
+        if (gpxDocs && gpxDocs.length > 0) {
+          setUploadedGpxList((prevLocal) => {
+            const map = new Map<string, UserUploadedGpx>();
+            prevLocal.forEach((item) => map.set(item.id, item));
+            gpxDocs.forEach((doc) => map.set(doc.id, doc));
+            return Array.from(map.values());
+          });
+        }
         setIsCloudSyncing(false);
       },
       (err) => {
@@ -258,7 +289,7 @@ export const OpenStreetMapViewer: React.FC<OpenStreetMapViewerProps> = ({
       }
 
       // B. Render User Uploaded Custom GPX Tracks
-      uploadedGpxList.forEach((userGpx) => {
+      visibleGpxList.forEach((userGpx) => {
         if (userGpx.points.length > 0) {
           const uLatLngs: [number, number][] = userGpx.points.map((p) => [p.lat, p.lon]);
           allBoundsLatLngs.push(...uLatLngs);
@@ -434,78 +465,100 @@ export const OpenStreetMapViewer: React.FC<OpenStreetMapViewerProps> = ({
         layerGroupRef.current.addLayer(clickMarker);
       }
     }
-  }, [mapType, gpxPoints, uploadedGpxList, segments, hotspots, activeContentFilter, clickedCoords]);
+  }, [mapType, gpxPoints, visibleGpxList, segments, hotspots, activeContentFilter, clickedCoords]);
 
   // Handle local GPX file upload and persist to Firebase Firestore
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const fileArray: File[] = Array.from(files);
-    fileArray.forEach((file: File) => {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const xmlText = event.target?.result as string;
-        if (!xmlText) return;
+    setIsUploadingToFirebase(true);
 
-        try {
-          const parser = new DOMParser();
-          const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
-          let trkpts = Array.from(xmlDoc.getElementsByTagName('trkpt'));
-          if (trkpts.length === 0) {
-            trkpts = Array.from(xmlDoc.getElementsByTagName('wpt'));
-          }
+    try {
+      const fileArray: File[] = Array.from(files);
+      for (const file of fileArray) {
+        const xmlText = await file.text();
+        if (!xmlText) continue;
 
-          if (trkpts.length === 0) {
-            alert(`Nessun punto GPX valido trovato nel file ${file.name}`);
-            return;
-          }
-
-          const parsedPoints = trkpts.map((pt) => {
-            const lat = parseFloat(pt.getAttribute('lat') || '0');
-            const lon = parseFloat(pt.getAttribute('lon') || '0');
-            const eleNode = pt.getElementsByTagName('ele')[0];
-            const ele = eleNode ? parseFloat(eleNode.textContent || '0') : 0;
-            return { lat, lon, ele };
-          });
-
-          const stats = calcGpxStats(parsedPoints);
-          const color = PALETTE_COLORS[uploadedGpxList.length % PALETTE_COLORS.length];
-
-          const newGpxTrack: UserUploadedGpx = {
-            id: 'gpx_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
-            name: file.name.replace(/\.gpx$/i, ''),
-            points: parsedPoints,
-            distanceKm: stats.distanceKm,
-            eleGain: stats.eleGain,
-            color,
-            createdAt: new Date().toISOString(),
-          };
-
-          setIsUploadingToFirebase(true);
-          // Save persistently to Firebase Firestore
-          await saveUserGpxToFirestore(newGpxTrack);
-          setUploadSuccessMessage(`GPX "${newGpxTrack.name}" salvato con successo su Firebase!`);
-          setTimeout(() => setUploadSuccessMessage(null), 4000);
-        } catch (err) {
-          console.error('Error parsing or saving uploaded GPX file:', err);
-          alert('Errore nel salvataggio del file GPX su Firebase.');
-        } finally {
-          setIsUploadingToFirebase(false);
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+        let trkpts = Array.from(xmlDoc.getElementsByTagName('trkpt'));
+        if (trkpts.length === 0) {
+          trkpts = Array.from(xmlDoc.getElementsByTagName('wpt'));
         }
-      };
 
-      reader.readAsText(file);
-    });
+        if (trkpts.length === 0) {
+          alert(`Nessun punto GPX valido trovato nel file ${file.name}`);
+          continue;
+        }
 
-    // Reset input
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+        const parsedPoints = trkpts.map((pt) => {
+          const lat = parseFloat(pt.getAttribute('lat') || '0');
+          const lon = parseFloat(pt.getAttribute('lon') || '0');
+          const eleNode = pt.getElementsByTagName('ele')[0];
+          const ele = eleNode ? parseFloat(eleNode.textContent || '0') : 0;
+          return { lat, lon, ele };
+        });
+
+        const stats = calcGpxStats(parsedPoints);
+        const optimizedPoints = optimizeGpxPoints(parsedPoints, 500);
+        const color = PALETTE_COLORS[uploadedGpxList.length % PALETTE_COLORS.length];
+
+        const newGpxTrack: UserUploadedGpx = {
+          id: 'gpx_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+          name: file.name.replace(/\.gpx$/i, ''),
+          points: optimizedPoints,
+          distanceKm: stats.distanceKm,
+          eleGain: stats.eleGain,
+          color,
+          trackId: trackId || 'default',
+          createdAt: new Date().toISOString(),
+        };
+
+        // 1. Save locally to state & localStorage
+        setUploadedGpxList((prev) => {
+          const updated = [newGpxTrack, ...prev.filter((item) => item.id !== newGpxTrack.id)];
+          try {
+            localStorage.setItem('dolomiti_user_gpx_tracks_v3', JSON.stringify(updated));
+          } catch (e) {
+            console.warn('LocalStorage save warning:', e);
+          }
+          return updated;
+        });
+
+        // 2. Persist to Firebase in background
+        saveUserGpxToFirestore(newGpxTrack)
+          .then(() => {
+            setUploadSuccessMessage(`GPX "${newGpxTrack.name}" salvato su Firebase e sincronizzato!`);
+            setTimeout(() => setUploadSuccessMessage(null), 4000);
+          })
+          .catch((firebaseErr) => {
+            console.warn("Firebase save background warning:", firebaseErr);
+            setUploadSuccessMessage(`GPX "${newGpxTrack.name}" salvato in locale!`);
+            setTimeout(() => setUploadSuccessMessage(null), 4000);
+          });
+      }
+    } catch (err) {
+      console.error('Error parsing or saving uploaded GPX file:', err);
+      alert('Errore nel caricamento del file GPX.');
+    } finally {
+      setIsUploadingToFirebase(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
   const handleRemoveUploadedGpx = async (id: string) => {
-    setUploadedGpxList((prev) => prev.filter((item) => item.id !== id));
+    setUploadedGpxList((prev) => {
+      const updated = prev.filter((item) => item.id !== id);
+      try {
+        localStorage.setItem('dolomiti_user_gpx_tracks_v3', JSON.stringify(updated));
+      } catch (e) {
+        console.warn('LocalStorage save warning:', e);
+      }
+      return updated;
+    });
     try {
       await deleteUserGpxFromFirestore(id);
     } catch (err) {
@@ -616,21 +669,25 @@ export const OpenStreetMapViewer: React.FC<OpenStreetMapViewerProps> = ({
         </div>
       )}
 
-      {/* User Uploaded Tracks Panel */}
-      {uploadedGpxList.length > 0 && (
+      {/* User Uploaded Tracks Panel for Active Pista */}
+      {visibleGpxList.length > 0 && (
         <div className="bg-emerald-50/80 border border-emerald-200 p-2.5 rounded-xl space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
               <Cloud className="w-3.5 h-3.5 text-emerald-700" />
-              <span>{uiLang === 'DE' ? 'Hochgeladene GPX-Trassen (Firebase)' : 'Tracce GPX Salvate su Firebase'} ({uploadedGpxList.length})</span>
+              <span>
+                {uiLang === 'DE'
+                  ? `Hochgeladene GPX-Trassen für "${trackName}"`
+                  : `Tracce GPX Salvate su Firebase per "${trackName}"`} ({visibleGpxList.length})
+              </span>
             </span>
             <span className="text-[10px] text-emerald-700 font-medium flex items-center gap-1 bg-emerald-100/70 px-2 py-0.5 rounded-md">
               <CloudCheck className="w-3 h-3 text-emerald-600" />
-              Sincronizzazione Cloud Attiva
+              Sincronizzazione Cloud
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {uploadedGpxList.map((u) => (
+            {visibleGpxList.map((u) => (
               <div
                 key={u.id}
                 className="bg-white border border-emerald-200 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-xs hover:border-emerald-300 transition-colors"

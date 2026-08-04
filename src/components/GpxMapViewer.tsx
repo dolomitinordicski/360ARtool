@@ -6,6 +6,7 @@ import { Segment, Hotspot } from '../types';
 interface GpxMapViewerProps {
   gpxUrls: string[];
   trackName: string;
+  trackId?: string;
   uiLang: 'DE' | 'IT' | 'EN';
   segments?: Segment[];
   hotspots?: Hotspot[];
@@ -58,6 +59,7 @@ function formatDownloadUrl(url: string): string {
 export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
   gpxUrls = [],
   trackName,
+  trackId,
   uiLang,
   segments = [],
   hotspots = [],
@@ -294,6 +296,7 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
       {activeViewMode === 'osm' && (
         <OpenStreetMapViewer
           trackName={trackName}
+          trackId={trackId}
           gpxPoints={parsedStats?.points || []}
           segments={segments}
           hotspots={hotspots}
