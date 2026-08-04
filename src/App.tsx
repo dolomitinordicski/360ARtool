@@ -596,7 +596,7 @@ const uiTranslations = {
 export function DolomitiLogo({ className = "h-6" }: { className?: string }) {
   return (
     <img 
-      src="/dolomiti-nordicski-logo-negativ-2025.png" 
+      src="public/dolomiti-nordicski-logo-negativ-2025.png" 
       alt="Dolomiti NordicSki Logo" 
       className={`${className} shrink-0 object-contain`}
       style={{ display: 'inline-block', verticalAlign: 'middle', maxWidth: '160px', width: 'auto', height: 'auto' }}
