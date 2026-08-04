@@ -592,11 +592,23 @@ const uiTranslations = {
   }
 };
 
+// Helper to resolve public assets correctly on GitHub Pages and relative subpaths
+export function resolveAssetUrl(url: string): string {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url.slice(1) : url;
+  const baseUrl = (((import.meta as any).env?.BASE_URL) || './').replace(/\/$/, '');
+  return `${baseUrl}/${cleanPath}`;
+}
+
 // DolomitiLogo high-contrast vector wordmark and cross-country ski path matching the official PDF branding
 export function DolomitiLogo({ className = "h-6" }: { className?: string }) {
+  const logoUrl = resolveAssetUrl('/dolomiti-nordicski-logo-negativ-2025.png');
   return (
     <img 
-      src="public/dolomiti-nordicski-logo-negativ-2025.png" 
+      src={logoUrl} 
       alt="Dolomiti NordicSki Logo" 
       className={`${className} shrink-0 object-contain`}
       style={{ display: 'inline-block', verticalAlign: 'middle', maxWidth: '160px', width: 'auto', height: 'auto' }}

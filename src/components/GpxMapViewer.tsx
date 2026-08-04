@@ -32,6 +32,16 @@ interface TrackStats {
   points: GpxTrackPoint[];
 }
 
+function resolveAssetUrl(url: string): string {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url.slice(1) : url;
+  const baseUrl = (((import.meta as any).env?.BASE_URL) || './').replace(/\/$/, '');
+  return `${baseUrl}/${cleanPath}`;
+}
+
 /** Helper to extract Google Drive File ID */
 function getGoogleDriveFileId(url: string): string | null {
   const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
@@ -101,7 +111,7 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
       if (driveId) {
         candidateUrls.push(`https://drive.google.com/uc?export=download&id=${driveId}`);
       } else {
-        candidateUrls.push(activeUrl);
+        candidateUrls.push(resolveAssetUrl(activeUrl));
       }
     }
 
@@ -110,7 +120,7 @@ export const GpxMapViewer: React.FC<GpxMapViewerProps> = ({
       const driveId = getGoogleDriveFileId(url);
       const formatted = driveId
         ? `https://drive.google.com/uc?export=download&id=${driveId}`
-        : url;
+        : resolveAssetUrl(url);
       if (!candidateUrls.includes(formatted)) {
         candidateUrls.push(formatted);
       }
